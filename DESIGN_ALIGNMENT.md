@@ -174,7 +174,7 @@ The parts that turned out to be right, and were kept rather than rebuilt:
 - [ ] Enemy variety: every enemy currently uses a Basic Attack on a speed-derived
       timer. Real attack tables, Techniques and status application come with Phase 4.
 
-### Phase 4 — status effects and Xenoblocks — **framework done, 11 of 16 effects live**
+### Phase 4 — status effects and Xenoblocks — **framework done, 13 of 17 effects live**
 - [x] Effect framework with `-` / normal / `+` tiers, ticking once per Round.
 - [x] Compound effects: Renew cancels with Bleed and with Poison, clearing both.
 - [x] Shield (halves damage, consumed by stack), Renew, Poison, Bleed (on every
@@ -186,9 +186,11 @@ The parts that turned out to be right, and were kept rather than rebuilt:
       them: Wilhelm's Formation shields the team, Olister's Marked for Death
       inflicts one of Blind, Poison or Bleed.
 - [x] Effects shown in both rosters, tinted by whether they help or hurt.
-- [ ] **Per-block effects** — Golden, Charged, Burn, Freeze, Thorns. All five
-      need the board to store a *state per cell* alongside its colour, which is a
-      change to `Grid` itself. That is the next meaningful chunk.
+- [x] **Heroism, Charged and Pressure**, from the October vault sync. Charged
+      stopped needing per-block state when the design moved it to a unit effect.
+- [ ] **Per-block effects** — Burn, Freeze, Thorns. All three need the board to
+      store a *state per cell* alongside its colour, which is a change to `Grid`
+      itself. That is the next meaningful chunk.
 - [ ] **Junkdrop**, which needs the board to accept a forced drop.
 - [x] **Xenoblock space and rotation.** Settled against SRS: wall kicks are a
       property of the bounding box and rotation centre, never of which cells are
@@ -324,6 +326,48 @@ choice buttons were laid out inside the text box and drew straight over the line
 
 ---
 
+## 4d. Vault sync, 27 October 2026
+
+Three notes moved. The Status Effects table was reworked; Field Actions had one word
+added; `Opening (alter).md` and the old `Icons/Story Terms.md` were deleted, the
+latter reappearing at the vault root with a new term in it. The Status Effects changes are
+now built; the rest is recorded but not acted on.
+
+### Status Effects — the table was reorganised, and is now built
+
+| Change | What it took |
+|---|---|
+| **Golden removed.** Board positive effects now read "Currently no Positive Effects." | Deleted from `status_effect_defs.gd`. Nothing else referenced it. |
+| **Charged is now a Unit effect**, and a different thing: *"Units with Charged generate Tech Points for each line cleared"*, 1/2/3 TP at `-`/normal/`+`, 3/5/7 rounds. | Live. It no longer needs per-block state — it is a counter on a line clear. Tech Points are a party stat, so several Charged allies pay into one pool. Measured: +2 TP a line at normal, +3 at `+`. |
+| **Heroism, new Unit effect.** *"Units with Heroism attack any time an attackless line clear is performed."* 3/5/7 rounds. | Live, in the branch where `find_ally_for_block` returns nobody — which is a single line cleared with the Tower block, or a line belonging to a downed ally. Measured: an attackless clear deals 2 with Heroism and 0 without. |
+| **Pressure, new Board effect.** *"increases the Gravity of the board for its duration."* 3/5/7 rounds. | Live. `Grid` gained a `gravity_modifier` that offsets the level its fall speed is derived from; combat sets it from how many allies are afflicted. Measured: the gravity interval goes 1.000 to 0.793 with one ally under it. **The design gives a duration but no magnitude**, so one level per afflicted ally is a placeholder (`PRESSURE_LEVELS_PER_UNIT`). |
+| **Tiers changed on four effects**, all now corrected: Shield 5/5/10 -> 3/5/7, Haste 1/1/3 -> 1/2/3 generations, Renew 3/5/10 -> 3/5/7, Confusion 1/3/5 -> 3/5/7. | |
+
+The effect count moves from 16 to 17: ten unit effects (Shield, Haste, Renew,
+Heroism, Charged, Blind, Poison, Bleed, Infection, Stun) and seven board effects
+(Junkdrop, Burn, Freeze, Thorns, Shock, Confusion, Pressure). **Thirteen are live** —
+what is left is Junkdrop, which needs the board to accept a forced drop, and Burn,
+Freeze and Thorns, which need per-cell board state.
+
+Adding Charged put Tech Points on screen for the first time, under the Union meter.
+Nothing spends them yet, but an effect whose whole output is a number the player
+cannot see is an effect they have no reason to believe in.
+
+### The rest
+
+- **Field Actions → Efficiency** now reads "when using a Consumable item **in combat**".
+  Field Actions are not built, so this costs nothing today.
+- **`Opening (alter).md` was deleted** — the alternative draft of the opening, 16KB of
+  it. `Opening.md`, which Chapter 1 is built from, is untouched.
+- **Story Terms** moved out of `Icons/` to the vault root and gained **Starfallen**,
+  "how the humans refer to the aliens". No code uses these terms yet.
+
+Deleting notes also turned up a bug in `tools/fetch_design_vault.py`: it wrote notes
+but never removed them, so a renamed note stayed in `design/` forever and the
+snapshot slowly stopped being a snapshot. It prunes now.
+
+---
+
 ## 5. Open questions
 
 1. ~~**Does the enemy board actually play Tetris?**~~ **Resolved: scripted.** The
@@ -357,8 +401,9 @@ Worth fixing in the docs themselves:
 - **Blind** is listed under Unit Effects but its stated effect is on the board.
   Intentional ("Some Unit Effects will affect the Board"), but worth being
   explicit about how unit position determines which third is fogged.
-- **Frozen / Thorned / Charged** have no `-` / `+` tiers defined, unlike their
-  siblings.
+- **Freeze** has no `-` / `+` tiers defined, unlike its siblings, and **Junkdrop**
+  has a normal and a `+` tier but no `-`. (Thorns and Charged had the same gap and
+  have since been given tiers.)
 - `Type Chart`, `Union Assault`, `Game Introduction`, `Examine Icon` are stubs;
   `Story` is marked TBD.
 

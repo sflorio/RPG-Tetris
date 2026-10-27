@@ -215,11 +215,15 @@ so it is the single record of what the game is meant to have.
 | Poison | 1/2/3% max HP per Round by tier | yes |
 | Bleed | 1/3/5% current HP **on every rotation** | yes |
 | Blind | Fogs a third of the playfield | yes |
-| Shocked | The team cannot rotate | yes |
+| Stun | No attacks or Techniques; cleared by clearing a line with that unit's block | yes |
+| Heroism | Attacks on any line clear that would otherwise attack with nobody | yes |
+| Charged | Generates 1/2/3 Tech Points per line cleared, for the party | yes |
+| Shock | The team cannot rotate | yes |
 | Confusion | Hides the block preview | yes |
+| Pressure | Blocks fall faster, one level per afflicted ally | yes |
 | Infection | 30% per infected ally per Round to push a Xenoblock into the queue | yes |
-| Golden / Charged | Clearing heals / restores TP | needs per-block state |
-| Burning / Frozen / Thorned | Blocks decay / clear twice / hurt you | needs per-block state |
+| Junkdrop | Drops extra blocks onto the board | needs a forced drop |
+| Burn / Freeze / Thorns | Blocks decay / clear twice / hurt you | needs per-block state |
 
 **Compound effects**: applying Renew while Poisoned or Bleeding clears both, per
 the design's Compound Effects table.
@@ -235,6 +239,9 @@ notices it:
 | Confusion | The preview column is covered with `?` marks rather than vanishing |
 | Shocked | Pressing rotate shows `ROTATION LOCKED — Shocked` and shakes the screen |
 | Poison / Renew | The health change floats off the unit each Round |
+| Heroism | The attack is announced `HEROIC!` beside the damage |
+| Charged | A `+N TP` notice, and the TP readout beside the board jumps |
+| Pressure | The strip reads `PRESSURE 5 / blocks fall faster` |
 | Infection | A `XENOBLOCK!` notice when a corrupted block is queued |
 
 On top of that, a strip above the board lists every effect currently changing how
@@ -242,9 +249,12 @@ it plays, with rounds remaining and what it does — `BLIND+ 3 / board hidden`,
 `SHOCKED 3 / cannot rotate`. The call-outs fire once when an effect lands; the
 strip is what answers "why is my board like this?" at any moment afterwards.
 
-Blind, Shocked and Confusion are carried by units but act on the board. Any
-afflicted ally affects the whole team's board — the simplest reading of "some Unit
-Effects will affect the Board".
+Blind, Shock, Confusion and Pressure are carried by units but act on the board.
+Any afflicted ally affects the whole team's board — the simplest reading of "some
+Unit Effects will affect the Board". Pressure is the one that stacks: each
+afflicted ally adds a level of fall speed, the way Infection stacks its odds. The
+design gives Pressure a duration but no magnitude, so how much faster is a
+placeholder (`StatusEffectDefs.PRESSURE_LEVELS_PER_UNIT`).
 
 Enemies have an 18% chance to inflict an effect when an attack lands, and Rally
 Strikes grant the team Shield. Both are placeholders: the design gives enemies
@@ -325,7 +335,7 @@ Select the `Combat` node in `src/main.tscn` and untick **Use Tetris Combat**.
 
 ## Not done yet
 
-**The five per-block effects** — Golden, Charged, Burning, Frozen, Thorned. All
+**The three per-block effects** — Burn, Freeze, Thorns. All
 five need the same thing: the board storing a *state per cell* alongside its
 colour. `grid[x][y]` is only a colour index today, so there is nowhere to record
 "this block is frozen". One change to `Grid` unlocks all of them.

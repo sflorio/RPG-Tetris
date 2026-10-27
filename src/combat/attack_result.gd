@@ -22,6 +22,9 @@ var was_perfect_strike: = false
 ## The type chart's multiplier for this matchup. 1.0 is neutral.
 var type_multiplier: = 1.0
 
+## True when Heroism is the only reason this attack happened — the block belonged to nobody.
+var was_heroic: = false
+
 
 ## A short line describing the attack, e.g. "Wilhelm - Shield Bash".
 func get_label() -> String:

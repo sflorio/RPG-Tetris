@@ -35,6 +35,15 @@ def main():
             f.write(body.replace(b"\r\n", b"\n"))
         manifest[name] = hashlib.sha256(body).hexdigest()[:16]
 
+    # A note that was renamed or moved in the vault would otherwise linger here forever, and the
+    # snapshot has to be the vault rather than every note the vault has ever had: "Story Terms"
+    # moved out of Icons/ and left its old copy behind, which then read as a second, stale note.
+    kept = {name.replace("/", "__") for name in notes} | {"MANIFEST.json", "README.md"}
+    for stale in sorted(set(os.listdir(OUT)) - kept):
+        if stale.lower().endswith(".md"):
+            os.remove(os.path.join(OUT, stale))
+            print("  dropped %s, no longer in the vault" % stale)
+
     with open(os.path.join(OUT, "MANIFEST.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump({"site": SITE, "notes": manifest}, f, indent=1, sort_keys=True)
         f.write("\n")

@@ -11,6 +11,7 @@ const TRACKED: Array[String] = [
 	StatusEffectDefs.BLIND,
 	StatusEffectDefs.SHOCK,
 	StatusEffectDefs.CONFUSION,
+	StatusEffectDefs.PRESSURE,
 	StatusEffectDefs.INFECTION,
 ]
 
@@ -19,6 +20,7 @@ const EXPLANATIONS: = {
 	StatusEffectDefs.BLIND: "board hidden",
 	StatusEffectDefs.SHOCK: "cannot rotate",
 	StatusEffectDefs.CONFUSION: "preview hidden",
+	StatusEffectDefs.PRESSURE: "blocks fall faster",
 	StatusEffectDefs.INFECTION: "corrupted blocks",
 }
 

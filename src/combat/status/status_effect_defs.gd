@@ -4,9 +4,8 @@
 ## the single record of what the game is supposed to have. [method is_implemented] says which ones
 ## currently do anything.
 ##
-## The five per-block effects (Golden, Charged, Burning, Frozen, Thorned) all need the board to
-## track a state per cell rather than just a colour, which is a change to the board itself — see
-## DESIGN_ALIGNMENT.md.
+## The remaining per-block effects (Burn, Freeze, Thorns) need the board to track a state per cell
+## rather than just a colour, which is a change to the board itself — see DESIGN_ALIGNMENT.md.
 class_name StatusEffectDefs extends RefCounted
 
 # --- Unit effects ---
@@ -18,12 +17,15 @@ const POISON: = "Poison"
 const BLEED: = "Bleed"
 const INFECTION: = "Infection"
 const STUN: = "Stun"
+const HEROISM: = "Heroism"
+## Charged is a unit effect, not a board one: the design moved it, and it no longer has anything
+## to do with the colour of a block.
+const CHARGED: = "Charged"
 
 # --- Board effects ---
 const SHOCK: = "Shock"
 const CONFUSION: = "Confusion"
-const GOLDEN: = "Golden"
-const CHARGED: = "Charged"
+const PRESSURE: = "Pressure"
 const JUNKDROP: = "Junkdrop"
 const BURN: = "Burn"
 const FREEZE: = "Freeze"
@@ -33,15 +35,15 @@ const THORNS: = "Thorns"
 const DEFS: = {
 	SHIELD: {
 		"positive": true, "implemented": true, "stacks": {-1: 1, 0: 1, 1: 2},
-		"rounds": {-1: 5, 0: 5, 1: 10},
+		"rounds": {-1: 3, 0: 5, 1: 7},
 		"note": "Halves incoming damage and consumes a stack. Also times out.",
 	},
 	HASTE: {
-		"positive": true, "implemented": true, "rounds": {-1: 1, 0: 1, 1: 3},
+		"positive": true, "implemented": true, "rounds": {-1: 1, 0: 2, 1: 3},
 		"note": "This unit's block is guaranteed to come next. Counted in block generations.",
 	},
 	RENEW: {
-		"positive": true, "implemented": true, "rounds": {-1: 3, 0: 5, 1: 10},
+		"positive": true, "implemented": true, "rounds": {-1: 3, 0: 5, 1: 7},
 		"percent": {-1: 2.0, 0: 2.0, 1: 2.0},
 		"note": "Heals 2% of max HP per Round.",
 	},
@@ -63,6 +65,15 @@ const DEFS: = {
 		"positive": false, "implemented": true, "rounds": {-1: 3, 0: 5, 1: 7},
 		"note": "30% chance per infected unit to generate a Xenoblock on that team's board.",
 	},
+	HEROISM: {
+		"positive": true, "implemented": true, "rounds": {-1: 3, 0: 5, 1: 7},
+		"note": "Attacks on any line clear that would otherwise attack with nobody.",
+	},
+	CHARGED: {
+		"positive": true, "implemented": true, "rounds": {-1: 3, 0: 5, 1: 7},
+		"amount": {-1: 1, 0: 2, 1: 3},
+		"note": "Generates Tech Points for the party per line cleared.",
+	},
 	STUN: {
 		"positive": false, "implemented": true, "rounds": {-1: 3, 0: 5, 1: 7},
 		"note": "No attacks, Rally Strikes or Techniques. Cleared by clearing a line with "
@@ -77,17 +88,13 @@ const DEFS: = {
 		"note": "Drops extra blocks onto the board. Needs the board to accept a forced drop.",
 	},
 	CONFUSION: {
-		"positive": false, "implemented": true, "rounds": {-1: 1, 0: 3, 1: 5},
+		"positive": false, "implemented": true, "rounds": {-1: 3, 0: 5, 1: 7},
 		"note": "Obscures the block preview.",
 	},
-	GOLDEN: {
-		"positive": true, "implemented": false, "rounds": {-1: 5, 0: 5, 1: 5},
-		"percent": {-1: 10.0, 0: 15.0, 1: 20.0},
-		"note": "Clearing gold blocks heals. Needs per-block state.",
-	},
-	CHARGED: {
-		"positive": true, "implemented": false, "rounds": {-1: 5, 0: 5, 1: 5},
-		"note": "Clearing charged blocks restores TP. Needs per-block state.",
+	PRESSURE: {
+		"positive": false, "implemented": true, "rounds": {-1: 3, 0: 5, 1: 7},
+		"note": "Blocks fall faster. The design gives no magnitude, only a duration, so how much "
+			+ "faster is a placeholder — see PRESSURE_LEVELS_PER_UNIT.",
 	},
 	BURN: {
 		"positive": false, "implemented": false, "rounds": {-1: 7, 0: 5, 1: 3},
@@ -117,9 +124,9 @@ const CANCELS: = {
 const CALLOUTS: = {
 	SHIELD: "SHIELDED!", HASTE: "HASTED!", RENEW: "RENEWED!",
 	BLIND: "BLINDED!", POISON: "POISONED!", BLEED: "BLEEDING!", INFECTION: "INFECTED!",
-	STUN: "STUNNED!", SHOCK: "SHOCKED!", CONFUSION: "CONFUSED!",
-	GOLDEN: "GOLDEN!", CHARGED: "CHARGED!", JUNKDROP: "JUNKDROP!",
-	BURN: "BURNING!", FREEZE: "FROZEN!", THORNS: "THORNED!",
+	STUN: "STUNNED!", HEROISM: "HEROIC!", CHARGED: "CHARGED!",
+	SHOCK: "SHOCKED!", CONFUSION: "CONFUSED!", PRESSURE: "PRESSURED!",
+	JUNKDROP: "JUNKDROP!", BURN: "BURNING!", FREEZE: "FROZEN!", THORNS: "THORNED!",
 }
 
 
@@ -137,13 +144,17 @@ const GENERATION_BASED: Array[String] = [HASTE]
 ## Chance, per infected unit per Round, that Infection pushes a Xenoblock onto that team's board.
 const XENOBLOCK_CHANCE: = 0.30
 
+## Levels of fall speed Pressure adds, per afflicted unit. The design gives Pressure a duration but
+## no magnitude, so this is a placeholder.
+const PRESSURE_LEVELS_PER_UNIT: = 1
+
 ## Negative effects an enemy can inflict today. Used to pick one at random when an attack lands.
 const ENEMY_INFLICTABLE: Array[String] = [
-	POISON, BLEED, BLIND, STUN, SHOCK, CONFUSION, INFECTION,
+	POISON, BLEED, BLIND, STUN, SHOCK, CONFUSION, INFECTION, PRESSURE,
 ]
 
 ## Effects that act on the whole board rather than on one unit's body.
-const BOARD_SCOPED: Array[String] = [BLIND, SHOCK, CONFUSION]
+const BOARD_SCOPED: Array[String] = [BLIND, SHOCK, CONFUSION, PRESSURE]
 
 
 static func exists(id: String) -> bool:
@@ -186,6 +197,13 @@ static func get_stacks(id: String, tier: int) -> int:
 static func get_percent(id: String, tier: int) -> float:
 	var table: Dictionary = DEFS.get(id, {}).get("percent", {})
 	return table.get(tier, 0.0)
+
+
+## The magnitude of this effect at `tier` as a flat count, for effects the design measures in
+## whole units rather than percentages — Charged's Tech Points per line.
+static func get_amount(id: String, tier: int) -> int:
+	var table: Dictionary = DEFS.get(id, {}).get("amount", {})
+	return table.get(tier, 0)
 
 
 ## Builds a ready-to-apply effect at the given tier.

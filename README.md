@@ -81,7 +81,7 @@ status effects, Xenoblocks, and the files to edit for each.
 | Character attacks, Rally Strikes, Union meter | done |
 | Unit and party stats, Psionic Power gating | done |
 | Scripted enemy team with cast timers | done |
-| Status effects | 10 of 14 |
+| Status effects | 13 of 17 |
 | Xenoblocks and Infection | done |
 | Golden / Charged / Burning / Frozen / Thorned | **not started** — need per-cell board state |
 | Techniques, Soul Gems, Trinkets, Constellations, Field Actions | **not started** |

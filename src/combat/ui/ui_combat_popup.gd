@@ -193,6 +193,10 @@ func _build_detail(results: Array[AttackResult], any_crit: bool) -> String:
 		parts.append("%d HITS" % landed)
 	if any_crit:
 		parts.append("PERFECT STRIKE")
+	for result in results:
+		if result.was_heroic:
+			parts.append(StatusEffectDefs.get_callout(StatusEffectDefs.HEROISM))
+			break
 
 	# The type chart's verdict, when it is anything other than neutral.
 	for result in results:

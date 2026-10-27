@@ -68,6 +68,13 @@ var round_number: int = 0
 ## Level the battle starts at, which sets how fast pieces fall.
 @export var start_level: int = 1
 
+## Extra levels of fall speed laid on top of the board's own level, for the design's Pressure
+## effect. The board only knows how fast to drop; combat decides when this changes.
+var gravity_modifier: int = 0:
+	set(value):
+		gravity_modifier = value
+		_apply_fall_speed()
+
 ## Rows of junk blocks stacked at the bottom when combat starts, so the board is never empty.
 ## Each row has one gap.
 @export var junk_rows: int = 0
@@ -79,7 +86,7 @@ var _battle_over := false
 # first piece spawns.
 func _apply_battle_setup() -> void:
 	level = maxi(start_level, 1)
-	speed = pow(0.8-(level-1)*0.007, level-1)
+	_apply_fall_speed()
 	$UI/Level/LevelNumber.text = str(level)
 
 	# Leave headroom above the junk so the first pieces can't top out immediately.
@@ -459,9 +466,15 @@ func checkAndClearFullLines() -> int:
 		if (clearedLines >= 10):
 			clearedLines = clearedLines-10
 			level+=1
-			speed = pow(0.8-(level-1)*0.007,level-1)
+			_apply_fall_speed()
 			$UI/Level/LevelNumber.text = str(level)
 	return cleared
+
+## The seconds between gravity steps, from the board's level plus anything combat has added.
+func _apply_fall_speed() -> void:
+	var effective := maxi(level + gravity_modifier, 1)
+	speed = pow(0.8-(effective-1)*0.007, effective-1)
+
 
 func movePieceInGrid(xMovement, yMovement):
 	deletePieceFromGrid()

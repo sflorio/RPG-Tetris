@@ -76,6 +76,7 @@ var _ally_roster: UIUnitRoster = null
 var _enemy_roster: UIUnitRoster = null
 var _clear_tally: UIClearTally = null
 var _union_ui: UIUnionMeter = null
+var _tech_points_ui: UITechPoints = null
 
 var _player_board_rect: = Rect2()
 var _enemy_board_rect: = Rect2()
@@ -313,6 +314,12 @@ func _add_union_meter() -> void:
 	_union_ui.size = Vector2(ROSTER_WIDTH, 60.0)
 	add_child(_union_ui)
 
+	_tech_points_ui = UITechPoints.new()
+	_tech_points_ui.position = _union_ui.position + Vector2(0.0, 70.0)
+	_tech_points_ui.size = Vector2(ROSTER_WIDTH, 30.0)
+	add_child(_tech_points_ui)
+	_tech_points_ui.refresh(config.party.tech_points)
+
 
 func _add_clear_tally(viewport_size: Vector2) -> void:
 	_clear_tally = UIClearTally.new()
@@ -360,8 +367,8 @@ func _on_lines_cleared(count: int, block_type: int) -> void:
 		# Otherwise only the character holding this block attacks. A block assigned to nobody still
 		# clears the line and fills the Union meter, it just deals no damage.
 		var attacker: = config.find_ally_for_block(block_type)
+		var kind: = AttackResolver.kind_for_lines(count)
 		if attacker != null:
-			var kind: = AttackResolver.kind_for_lines(count)
 			results.append(
 				AttackResolver.resolve(attacker, target, kind, config.party.level)
 			)
@@ -369,6 +376,10 @@ func _on_lines_cleared(count: int, block_type: int) -> void:
 			# Clearing a line with a Stunned unit's block clears the Stun, per the design.
 			attacker.remove_effect(StatusEffectDefs.STUN)
 			_apply_ability_effects(AttackResolver.ability_for(attacker, kind), target)
+		else:
+			results.append_array(_resolve_heroism(target, kind))
+
+	_generate_charged_tech_points(count)
 
 	var union_bonus: = union_meter.add_lines(count)
 	if union_bonus > 0.0:
@@ -388,6 +399,45 @@ func _on_lines_cleared(count: int, block_type: int) -> void:
 
 	if _get_front_unit(config.enemies) == null:
 		_end_battle(true)
+
+
+# Heroism: "Units with Heroism attack any time an attackless line clear is performed."
+#
+# A clear is attackless when its block belongs to nobody on the active team, or to somebody who is
+# down. Every ally carrying Heroism steps in and makes the attack the line count calls for, which
+# for one line is their Basic Attack and for two or three their Advanced.
+func _resolve_heroism(target: CombatUnit, kind: AttackResolver.Kind) -> Array[AttackResult]:
+	var results: Array[AttackResult] = []
+	for ally in config.get_active_allies():
+		if not ally.has_effect(StatusEffectDefs.HEROISM):
+			continue
+		var result: = AttackResolver.resolve(ally, target, kind, config.party.level)
+		result.was_heroic = true
+		results.append(result)
+		ally.on_line_cleared()
+		_apply_ability_effects(AttackResolver.ability_for(ally, kind), target)
+	return results
+
+
+# Charged: "Units with Charged generate Tech Points for each line cleared." Tech Points are a party
+# stat rather than a unit one, so several Charged allies all pay into the same pool.
+func _generate_charged_tech_points(lines: int) -> void:
+	var generated: = 0
+	for ally in config.get_active_allies():
+		var charged: = ally.get_effect(StatusEffectDefs.CHARGED)
+		if charged != null:
+			generated += StatusEffectDefs.get_amount(StatusEffectDefs.CHARGED, charged.tier)*lines
+
+	if generated <= 0:
+		return
+
+	config.party.tech_points += generated
+	_tech_points_ui.refresh(config.party.tech_points)
+	var popup: = UICombatPopup.new()
+	add_child(popup)
+	popup.play_notice(
+		"+%d TP" % generated, "Charged", Color("5fd4ff"), _player_board_rect
+	)
 
 
 # Applies whatever an ability inflicts on its target, e.g. Shield Bash's Stun-. Returns the effects
@@ -539,15 +589,21 @@ func _refresh_board_effects() -> void:
 	var confused: = false
 	var blinded_positions: Array[int] = []
 
+	var pressured: = 0
+
 	for i in config.allies.size():
 		var ally: = config.allies[i]
 		if ally.is_downed():
 			continue
 		shocked = shocked or ally.has_effect(StatusEffectDefs.SHOCK)
 		confused = confused or ally.has_effect(StatusEffectDefs.CONFUSION)
+		if ally.has_effect(StatusEffectDefs.PRESSURE):
+			pressured += 1
 		if ally.has_effect(StatusEffectDefs.BLIND):
 			blinded_positions.append(i % _fog_panels.size())
 
+	# Pressure stacks with the number of allies under it, the way Infection stacks its odds.
+	_grid.gravity_modifier = pressured * StatusEffectDefs.PRESSURE_LEVELS_PER_UNIT
 	_grid.rotation_locked = shocked
 	_grid.set_preview_visible(not confused)
 	if is_instance_valid(_confusion_overlay):
