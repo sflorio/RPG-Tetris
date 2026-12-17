@@ -16,7 +16,9 @@ The map layers and the inn in `src/main.tscn` are generated. Never hand-edit til
 | `build_inn.py` (inn rooms, props, cast, doorways) | step C |
 | `build_maps.py` (how Town/House/Forest are painted) | step D |
 
-Each step is idempotent; running from an earlier one is always safe.
+**Run that step and every step after it.** `apply_inn.py` writes the inn's nodes with empty
+tile layers; only `apply_maps.py` fills them, so stopping after C leaves the inn invisible.
+Each step is idempotent; starting from an earlier one is always safe.
 
 ```bash
 python tools/make_world_atlas.py   # A

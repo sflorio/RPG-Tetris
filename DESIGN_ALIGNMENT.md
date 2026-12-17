@@ -298,6 +298,11 @@ that interrupts it.
   rather than inventing story.
 - **Chapter 2's opening beat**: the boom, the building shaking, and Quinn sending the player
   outside.
+- **The mercenaries leave by the front door**, as the script directs, while Quinn keeps talking:
+  the Captain first, then the Warrior and the Medic, each walking to the door in the hall's south
+  wall and through it. A game resumed past that point (`{Chapter2Stage}` >= 1) has them gone. The
+  door is drawn closed and blocks the player -- Valestead outside is not built -- so it becomes a
+  doorway when that is.
 
 ### What is not
 

@@ -9,10 +9,12 @@
 ##     --spawn=WHERE        an area (Town, StorageAttic, Kitchen, MainHall, House, Forest), a
 ##                          gamepiece by node name (lands on a free cell next to it, facing it), or
 ##                          a cell as x,y. Defaults to the attic cell the Opening wakes you on.
-##     --walk=STEPS         comma-separated: u d l r (one cell), x (interact), w (wait a second).
-##                          Doorways are taken like in play. Prints where each step ended.
+##     --walk=STEPS         comma-separated: u d l r (one cell), x (interact), n (next line of
+##                          dialogue, or the first choice), w (wait a second). Doorways are taken
+##                          like in play. Prints where each step ended.
 ##     --set=Var=Value      set a Dialogic variable first, e.g. --set=Chapter1Stage=2. Repeatable.
-##     --map=AREA           print AREA as a character grid with a legend, then quit.
+##     --map=AREA           print AREA as a character grid with a legend, then quit; after the
+##                          walk if there is one, so a walk's result can be read as text.
 ##     --quit               quit once spawning and walking are done.
 ##
 ## Placement and doorways go through the same calls the game uses (GamepieceRegistry.move_gamepiece,
@@ -52,8 +54,13 @@ func _ready() -> void:
 	for pair: Array in args.set:
 		if not Dialogic.VAR.set_variable(pair[0], _parse_value(pair[1])):
 			push_error("field_sandbox: no Dialogic variable '%s'" % pair[0])
+	# Let the game react to the story state (gamepieces freed or moved) before looking at it.
+	if not args.set.is_empty():
+		await get_tree().process_frame
+		await get_tree().process_frame
 
-	if args.map != "":
+	# With no walk, the map is of the scene as it loads; with one, it is printed after walking.
+	if args.map != "" and args.walk.is_empty():
 		_print_map(args.map)
 		get_tree().quit()
 		return
@@ -71,7 +78,10 @@ func _ready() -> void:
 
 	await _walk(args.walk)
 
-	if args.quit:
+	if args.map != "":
+		_print_map(args.map)
+		get_tree().quit()
+	elif args.quit:
 		get_tree().quit()
 
 
@@ -177,6 +187,15 @@ func _place_player(cell: Vector2i) -> void:
 
 func _walk(steps: Array) -> void:
 	for step: String in steps:
+		# `n` and `w` act inside a conversation or cutscene, so they must not wait for it to end.
+		if step == "n":
+			await _advance_dialogue()
+			_report(step)
+			continue
+		if step == "w":
+			await get_tree().create_timer(1.0).timeout
+			_report(step)
+			continue
 		await _wait_for_control()
 		if STEPS.has(step):
 			var controller: = _player_controller()
@@ -191,10 +210,8 @@ func _walk(steps: Array) -> void:
 		elif step == "x":
 			_press("interact")
 			await get_tree().create_timer(0.5).timeout
-		elif step == "w":
-			await get_tree().create_timer(1.0).timeout
 		else:
-			push_error("field_sandbox: unknown step '%s' (use u d l r x w)" % step)
+			push_error("field_sandbox: unknown step '%s' (use u d l r x n w)" % step)
 			continue
 		_report(step)
 
@@ -215,6 +232,19 @@ func _arrived_or_timeout() -> void:
 	var timer: = get_tree().create_timer(STEP_TIMEOUT)
 	while Player.gamepiece.is_moving() and timer.time_left > 0.0:
 		await get_tree().process_frame
+
+
+# One `n` is one line, however the line is showing: a press while text is still revealing only
+# finishes the reveal, so that case presses twice; at a choice it takes the focused (first) one.
+func _advance_dialogue() -> void:
+	if Dialogic.current_state == DialogicGameHandler.States.REVEALING_TEXT:
+		_press("dialogic_default_action")
+		await get_tree().create_timer(0.15).timeout
+	if Dialogic.current_state == DialogicGameHandler.States.AWAITING_CHOICE:
+		Dialogic.Choices.select_focused_choice()
+	else:
+		_press("dialogic_default_action")
+	await get_tree().create_timer(0.4).timeout
 
 
 func _player_controller() -> PlayerController:

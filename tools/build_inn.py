@@ -47,6 +47,13 @@ DOORWAYS = [
     ("MainHall", (38, 9)),
 ]
 
+# The hall's front door, which the mercenaries leave by when the boom interrupts Chapter 2
+# (overworld/maps/inn/chapter2_opening.gd). Drawn closed and blocking: Valestead outside is not
+# built yet, so it is not a doorway the player can take. The floor cell inside it has to stay
+# clear, as for a doorway.
+FRONT_DOOR = ("MainHall", (44, 16), "wood_closed")
+FRONT_DOOR_INSIDE = (44, 15)
+
 # Props, placed on the Decoration layer. Everything here blocks movement.
 PROPS = {
     "StorageAttic": [
@@ -108,6 +115,8 @@ def build(painter):
             if cell in doorways:
                 # A doorway is floor the player walks through, not wall.
                 ground.append(cell + (SRC,) + oa.FLOOR["dark"] + (0,))
+            elif (name, cell) == FRONT_DOOR[:2]:
+                walls.append(cell + (SRC,) + oa.DOORS[FRONT_DOOR[2]] + (0,))
             else:
                 walls.append(cell + (SRC,) + (9, oa.WALLS["stone"]["row"]) + (0,))
         for cell, prop in PROPS.get(name, []):

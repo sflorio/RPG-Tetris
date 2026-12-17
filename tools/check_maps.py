@@ -88,6 +88,12 @@ def check_inn(walkable_cells):
         if cell in walkable_cells and cell not in seen:
             problems.append("%s cannot be reached" % who)
 
+    # The mercenaries walk out by the front door in Chapter 2; a prop in front of it traps them.
+    inside = build_inn.FRONT_DOOR_INSIDE
+    if inside not in walkable_cells or inside not in seen:
+        problems.append("the floor inside the front door at %s is blocked or unreachable"
+                        % (inside,))
+
     return problems
 
 
