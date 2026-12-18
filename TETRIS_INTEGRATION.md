@@ -32,6 +32,9 @@ is the default; switch with `TetrisControls.apply(TetrisControls.Scheme.KEYBOARD
 | Rotate | `←` / `→` | `A` / `D` | `A` (right only) |
 | Hold / swap | `Space` | `Space` | `X` |
 | Forfeit | `Esc` | `Esc` | `B` |
+| Techniques menu | `F` | `F` | `L` |
+| Choose / target in it | `W` `S` / `A` `D` | `↑` `↓` / `←` `→` | D-Pad |
+| Use / back in it | `Space` / `Esc` | `Space` / `Esc` | `B` / `A` |
 
 Rotate-left has no controller binding: the design assigns `A` to both rotate
 directions, which cannot work. Needs a decision.
@@ -199,6 +202,39 @@ fires when one is pushed, for the same reason the status call-outs exist — a
 misshapen piece appearing with no explanation is exactly the confusion the Blind
 fog caused. Injection goes through `Grid.force_next_shape`, the same queue
 mechanism Haste uses.
+
+## Techniques
+
+`F` (`L` on a controller) opens the Techniques menu over the player's board and
+**pauses the board** until it closes: the design says Techniques can be used "at
+any time", and choosing and aiming under gravity would make that a trap. Every
+Technique the active team provides is listed with its cost, including the ones
+that cannot be used, each saying why (not enough TP, stunned, down). A
+single-target Technique then asks for a target, marked `>` in the enemy roster.
+
+| Technique | By | Cost | What it does here |
+|---|---|---|---|
+| Opportunity | Wilhelm | 5 | Puts one of Wilhelm's blocks next in the queue |
+| Heavy Blow | Wilhelm | 3 | Power 25 Physical hit on the chosen enemy |
+| Explosive Arrow | Olister | 5 | Power 30 Technical hit on the chosen enemy; a block on their board burns |
+| Rapid Fire | Olister | 5 | Power 20 hit on every enemy, again for each 5 stacks of Vicious Aim |
+
+Techniques resolve through the same damage equation as clears
+(`AttackResolver.resolve` with the Technique as the ability), as the new
+`TECHNIQUE` attack kind. They do not fill the Union meter.
+
+**Tech Points** are the party's pool. The design fills it from each ally's Tech
+Skill and never refills spent points at the end of a fight, but gives no Tech
+Skill values and has no Campfires yet, so for now every battle starts at
+5 TP per active ally (`Characters.TECH_SKILL_PLACEHOLDER`). Charged adds more.
+
+Explosive Arrow's Burn lands on the *enemy's* board, which is a scripted picture
+redrawn every Round, so it is shown (a run of their blocks flares) rather than
+kept. It becomes real if that board ever does.
+
+The combat sandbox can drive it headless: `--tech=open` opens the menu, and
+`--tech="Heavy Blow"` uses one on the first enemy and prints TP and enemy HP
+before and after.
 
 ## Status effects
 

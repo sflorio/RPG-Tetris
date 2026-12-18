@@ -42,6 +42,9 @@ Keyboard A is the default; switch with
 | **Combat** — rotate | `←` `→` | `A` `D` | A (right only) |
 | **Combat** — hold | Space | Space | X |
 | **Combat** — forfeit | Esc | Esc | B |
+| **Combat** — Techniques menu | F | F | L |
+| **Techniques** — choose / target | `W` `S` / `A` `D` | `↑` `↓` / `←` `→` | D-Pad |
+| **Techniques** — use / back | Space / Esc | Space / Esc | B / A |
 
 Rotate-left has no controller binding: the design assigns `A` to both rotate
 directions, which cannot work. Needs a decision.
@@ -83,7 +86,8 @@ status effects, Xenoblocks, and the files to edit for each.
 | Scripted enemy team with cast timers | done |
 | Status effects | all 17 |
 | Xenoblocks and Infection | done |
-| Techniques, Soul Gems, Trinkets, Constellations, Field Actions | **not started** |
+| Techniques | the four in the vault, usable mid-fight; learning and levelling wait on Campfires |
+| Soul Gems, Trinkets, Constellations, Field Actions | **not started** |
 | Audio | **none** |
 
 Characters and enemies use Oryx sprites mapped onto the design's cast — Wilhelm

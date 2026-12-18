@@ -226,6 +226,20 @@ The parts that turned out to be right, and were kept rather than rebuilt:
 Techniques/TP, Rally Strikes, Soul Gems, Trinkets, Constellations + Stars,
 Xenoshards, Psionic Powers, Field Actions, Campfires, Basecamp, Menus.
 
+- [x] **Techniques**, the four in the vault (Opportunity, Heavy Blow, Explosive
+      Arrow, Rapid Fire), from a menu on `F` / `L` as the Controls note binds it.
+      Decided with the user in December 2026, where the vault is silent:
+      - The board **pauses** while the menu is open.
+      - Each character has the two Techniques their note lists, equipped. Learning
+        (Campfires, Memory Tomes) and levelling (Mastery Points) are not built.
+      - **Tech Points refill at the start of every battle**, to 5 per active ally.
+        The vault's rule is the opposite (spent TP stays spent) and its Tech Skill
+        stat has no values; both wait on Campfires. Placeholder, flagged in code.
+      - Explosive Arrow's Burn goes on the **enemy** board, where it can only be
+        shown, since that board is scripted.
+      - Rapid Fire repeats once per 5 stacks of the Vicious Aim trait Olister
+        already builds (one stack per line he clears).
+
 ---
 
 ## 4b. What the vault added since the last pass, and what it cost

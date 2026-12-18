@@ -9,6 +9,9 @@
 ##     --effect=Name[:tier]                status effect on the first ally, e.g. Blind or Poison:1.
 ##                                         Repeatable. Tier is -1, 0 (default) or 1. Burn, Freeze
 ##                                         and Thorns go on a random piece on the board instead.
+##     --tech=open | --tech=Name           open the Techniques menu, or use the named Technique on
+##                                         the first enemy and print TP and enemy HP before and
+##                                         after. Repeatable; each waits half a second.
 ##
 ## Built the same way Combat builds one ([method Combat._setup_tetris_combat]), minus the
 ## transition, music and results dialog.
@@ -20,11 +23,14 @@ const DEFAULT_ARENA: = "res://overworld/maps/town/battles/test_combat_arena.tscn
 func _ready() -> void:
 	var arena_path: = DEFAULT_ARENA
 	var effects: Array[String] = []
+	var techs: Array[String] = []
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--arena="):
 			arena_path = arg.trim_prefix("--arena=")
 		elif arg.begins_with("--effect="):
 			effects.append(arg.trim_prefix("--effect="))
+		elif arg.begins_with("--tech="):
+			techs.append(arg.trim_prefix("--tech="))
 
 	var battle: = TetrisBattle.new()
 	battle.config = TetrisBattleConfig.from_arena(load(arena_path) as PackedScene, Party.stats)
@@ -48,5 +54,33 @@ func _ready() -> void:
 		if not battle.apply_block_effect(pair[0], pair[1]):
 			push_error("combat_sandbox: no piece on the board for %s" % pair[0])
 
+	for tech in techs:
+		await get_tree().create_timer(0.5).timeout
+		_run_technique(battle, tech)
+
 	var results: Array = await battle.finished
 	print("combat_sandbox: finished, player victory = ", results[0])
+
+
+func _run_technique(battle: TetrisBattle, tech: String) -> void:
+	if tech == "open":
+		battle.open_techniques()
+		return
+	for entry in battle.list_techniques():
+		if entry.ability.display_name != tech:
+			continue
+		if entry.blocked_reason != "":
+			print("combat_sandbox: %s blocked: %s" % [tech, entry.blocked_reason])
+			return
+		var tp_before: = battle.config.party.tech_points
+		var hp_before: = _enemy_hp(battle)
+		battle.use_technique(entry, 0)
+		print("combat_sandbox: %s by %s, TP %d -> %d, enemy HP %s -> %s" % [
+			tech, entry.ally.display_name, tp_before, battle.config.party.tech_points,
+			hp_before, _enemy_hp(battle)])
+		return
+	push_error("combat_sandbox: no Technique named '%s'" % tech)
+
+
+func _enemy_hp(battle: TetrisBattle) -> Array:
+	return battle.config.enemies.map(func(enemy: CombatUnit) -> int: return enemy.hp)

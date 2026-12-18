@@ -18,6 +18,9 @@ enum Kind {
 	ADVANCED,
 	## Advanced Attack with the +50% bonus from a three-line clear.
 	ADVANCED_BOOSTED,
+	## A Technique the player chose to spend Tech Points on. Ordered by weight with the rest: the
+	## call-out, flash and burst scale with a kind's place in this list.
+	TECHNIQUE,
 	RALLY_STRIKE,
 	UNION_ASSAULT,
 }
@@ -26,6 +29,7 @@ const KIND_NAMES: = {
 	Kind.BASIC: "Basic Attack",
 	Kind.ADVANCED: "Advanced Attack",
 	Kind.ADVANCED_BOOSTED: "Advanced Attack +50%",
+	Kind.TECHNIQUE: "Technique",
 	Kind.RALLY_STRIKE: "Rally Strike",
 	Kind.UNION_ASSAULT: "Union Assault",
 }
@@ -72,15 +76,18 @@ static func ability_for(attacker: CombatUnit, kind: Kind) -> Ability:
 
 
 ## Resolves one attack. `bonus_multiplier` carries extra damage from outside the attack itself,
-## such as the Union Assault's +10% per line cleared over the ten-line threshold.
+## such as the Union Assault's +10% per line cleared over the ten-line threshold. `ability` is for
+## attacks that are not a clear's, i.e. Techniques; otherwise the kind picks the ability.
 static func resolve(
 	attacker: CombatUnit,
 	target: CombatUnit,
 	kind: Kind,
 	party_level: int = 1,
-	bonus_multiplier: float = 1.0
+	bonus_multiplier: float = 1.0,
+	ability: Ability = null
 ) -> AttackResult:
-	var ability: = ability_for(attacker, kind)
+	if ability == null:
+		ability = ability_for(attacker, kind)
 
 	var result: = AttackResult.new()
 	result.attacker_name = attacker.display_name

@@ -25,6 +25,18 @@ const SHIELDBEARER_CHANCE: = 0.05
 ## Olister's Vicious Aim: Perfect Strike Chance gained per line he clears, for the rest of combat.
 const VICIOUS_AIM_PER_STACK: = 1.0
 
+## Techniques with behaviour beyond dealing damage, by name. [TetrisBattle] runs them.
+const TECH_OPPORTUNITY: = "Opportunity"
+const TECH_EXPLOSIVE_ARROW: = "Explosive Arrow"
+const TECH_RAPID_FIRE: = "Rapid Fire"
+
+## Rapid Fire repeats once for every this many stacks of Vicious Aim.
+const RAPID_FIRE_STACKS_PER_REPEAT: = 5
+
+## Tech Points each ally adds to the party pool (the design's Tech Skill). Placeholder: the vault
+## names the stat but gives no character a value.
+const TECH_SKILL_PLACEHOLDER: = 5
+
 const ROSTER: = {
 	"Wilhelm": {
 		"class_name": "Soldier",
@@ -86,6 +98,40 @@ static func _abilities() -> Dictionary:
 	}
 
 
+## The Techniques each character provides. The design lets a character equip two of those they have
+## learned; learning needs Campfires, so for now each has the two their note lists, equipped.
+static func _techniques() -> Dictionary:
+	var martial: = UnitStats.Type.MARTIAL
+	var physical: = UnitStats.DamageClass.PHYSICAL
+	var technical: = UnitStats.DamageClass.TECHNICAL
+
+	var opportunity: = Ability.make(TECH_OPPORTUNITY, 0, Ability.Targets.NONE, martial, technical)
+	opportunity.cost = 5
+	opportunity.description = "Set the Next Block to be the same type as Wilhelm's."
+
+	var heavy_blow: = Ability.make("Heavy Blow", 25, Ability.Targets.ONE_ENEMY, martial, physical)
+	heavy_blow.cost = 3
+	heavy_blow.description = "Deal medium Martial damage to a single target."
+
+	var explosive: = Ability.make(
+		TECH_EXPLOSIVE_ARROW, 30, Ability.Targets.ONE_ENEMY, martial, technical)
+	explosive.cost = 5
+	explosive.description = "Deal medium Martial damage to a single target. For each target " \
+		+ "hit, apply Burn to a random block."
+
+	var rapid_fire: = Ability.make(
+		TECH_RAPID_FIRE, 20, Ability.Targets.ALL_ENEMIES, martial, physical)
+	rapid_fire.cost = 5
+	rapid_fire.description = "Deal medium Martial damage to all enemies. For every 5 stacks of " \
+		+ "Vicious Aim, repeat this ability."
+
+	return {
+		"Wilhelm": [opportunity, heavy_blow],
+		"Olister": [explosive, rapid_fire],
+		"Rena": [],
+	}
+
+
 ## Rally Strikes that help the team as well as hurting the enemy. Wilhelm's Formation gives every
 ## ally Shield; Olister's Marked for Death inflicts one of three ailments instead.
 const RALLY_ALLY_EFFECTS: = {
@@ -97,6 +143,7 @@ const RALLY_ENEMY_AILMENTS: = {
 
 # Built once; abilities are read-only in combat.
 static var _ability_cache: Dictionary = {}
+static var _technique_cache: Dictionary = {}
 
 # Generic stand-ins for a character the vault has not written up, and for generated enemies.
 static var _fallbacks: Dictionary = {}
@@ -136,6 +183,15 @@ static func get_ability(character_name: String, slot: String) -> Ability:
 	if ability != null:
 		return ability
 	return get_fallback_ability(slot)
+
+
+## The Techniques `character_name` provides; empty for anyone the vault gives none.
+static func get_techniques(character_name: String) -> Array[Ability]:
+	if _technique_cache.is_empty():
+		_technique_cache = _techniques()
+	var list: Array[Ability] = []
+	list.assign(_technique_cache.get(character_name, []))
+	return list
 
 
 ## The generic Basic, Advanced and Rally used by enemies and by unwritten characters. Powers match

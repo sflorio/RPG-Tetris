@@ -22,6 +22,7 @@ const KIND_CALLOUTS: = {
 	AttackResolver.Kind.BASIC: "HIT",
 	AttackResolver.Kind.ADVANCED: "ADVANCED!",
 	AttackResolver.Kind.ADVANCED_BOOSTED: "SUPER ADVANCED!!",
+	AttackResolver.Kind.TECHNIQUE: "TECHNIQUE!!",
 	AttackResolver.Kind.RALLY_STRIKE: "RALLY STRIKE!!",
 	AttackResolver.Kind.UNION_ASSAULT: "UNION ASSAULT!!!",
 }
@@ -31,6 +32,7 @@ const KIND_COLORS: = {
 	AttackResolver.Kind.BASIC: Color("e2e8f0"),
 	AttackResolver.Kind.ADVANCED: Color("5fd4ff"),
 	AttackResolver.Kind.ADVANCED_BOOSTED: Color("8b7bff"),
+	AttackResolver.Kind.TECHNIQUE: Color("5fd4ff"),
 	AttackResolver.Kind.RALLY_STRIKE: Color("ffc94d"),
 	AttackResolver.Kind.UNION_ASSAULT: Color("ff5e7a"),
 }

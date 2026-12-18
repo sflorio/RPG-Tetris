@@ -123,7 +123,7 @@ func setup(
 
 ## Repaints every row from the units' current state, without animating.
 func refresh() -> void:
-	var target_index: = get_target_index()
+	var target_index: = selected_index if selected_index >= 0 else get_target_index()
 
 	for i in _units.size():
 		var unit: = _units[i]
@@ -255,6 +255,14 @@ func _play_downed(index: int) -> void:
 
 	icon.position = Vector2.ZERO
 	refresh()
+
+
+## A unit picked by hand, e.g. while aiming a Technique: marked as the target in place of the
+## front unit until set back to -1.
+var selected_index: = -1:
+	set(value):
+		selected_index = value
+		refresh()
 
 
 ## Index of the unit currently taking damage: the first one still standing. -1 when all are down.

@@ -31,8 +31,11 @@ python tools/check_content.py [-v]             # dialogue/content only (part of 
   Doorways are taken like in play, so `walk` is how to prove a route works. `--map=` with a walk
   prints the area *after* it: how to check what a cutscene left behind.
 - A `shot` must cover the walk: roughly 12 frames per step, 45 per doorway, 15 after an `x`.
-- **Combat sandbox** takes `--arena=res://...tscn` for another encounter and
-  `--effect=Blind[:tier]` (repeatable) to start with a status effect on the first ally.
+- **Combat sandbox** takes `--arena=res://...tscn` for another encounter,
+  `--effect=Blind[:tier]` (repeatable) to start with a status effect on the first ally (Burn,
+  Freeze, Thorns and Junkdrop go on the board), and `--tech=open` / `--tech="Heavy Blow"` to open
+  the Techniques menu or use one, printing TP and enemy HP. Its prints only show when Godot is run
+  directly (`$GODOT --headless --path . --quit-after 400 <scene> -- ...`), not through `shot`.
 - `check_content.py` reads timelines, characters, Dialogic variables, signals and every `res://`
   path. A speaker that resolves to a same-named character in another folder is an error.
 - `scn/Main.tscn` on its own floods "InputMap action tetris_* doesn't exist": its actions are only

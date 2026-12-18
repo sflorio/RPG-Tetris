@@ -23,6 +23,7 @@ const ATTACK_EFFECTS: = {
 	AttackResolver.Kind.BASIC: HIT_SMALL,
 	AttackResolver.Kind.ADVANCED: HIT_SLASH,
 	AttackResolver.Kind.ADVANCED_BOOSTED: HIT_BIG,
+	AttackResolver.Kind.TECHNIQUE: HIT_BIG,
 	AttackResolver.Kind.RALLY_STRIKE: RALLY,
 	AttackResolver.Kind.UNION_ASSAULT: UNION,
 }

@@ -1,8 +1,8 @@
 ## The party's Tech Points, shown beside the board under the Union meter.
 ##
-## Tech Points are what Techniques are paid for with. Nothing spends them yet, but Charged generates
-## them, and an effect whose whole output is a number the player cannot see is an effect they have
-## no reason to believe in — so the number is on screen, and it jumps when it changes.
+## Tech Points are what Techniques are paid for with: the pool starts each battle full, Techniques
+## spend it and Charged tops it up. A cost the player cannot see is a menu they cannot plan around,
+## so the number is on screen beside the board, and it jumps when it goes up.
 class_name UITechPoints extends VBoxContainer
 
 const COLOR_LABEL: = Color(0.85, 0.88, 1.0)

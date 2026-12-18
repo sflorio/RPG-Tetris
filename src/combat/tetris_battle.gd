@@ -58,6 +58,7 @@ const SHAKE_MAX: = 22.0
 ## Screen flash colour per attack weight. A Union Assault washes the screen; a jab does not flash.
 const FLASH_COLORS: = {
 	AttackResolver.Kind.ADVANCED_BOOSTED: Color(0.55, 0.45, 1.0),
+	AttackResolver.Kind.TECHNIQUE: Color(0.37, 0.83, 1.0),
 	AttackResolver.Kind.RALLY_STRIKE: Color(1.0, 0.85, 0.35),
 	AttackResolver.Kind.UNION_ASSAULT: Color(1.0, 0.35, 0.45),
 }
@@ -101,6 +102,14 @@ var _flash: ColorRect = null
 
 ## Burn, Freeze and Thorns on the player's board.
 var _block_effects: BlockEffects = null
+
+## The Techniques menu while it is open, else null. The board is paused for as long as it exists.
+var _tech_menu: UITechniqueMenu = null
+var _tech_entries: Array[UITechniqueMenu.Entry] = []
+var _tech_selected: = 0
+## True once a single-target Technique is chosen and the player is picking which enemy.
+var _tech_targeting: = false
+var _tech_target: = -1
 
 ## When the next board notice may start, in msec, so several in one moment play one after another
 ## rather than on top of each other.
@@ -330,6 +339,9 @@ func _add_union_meter() -> void:
 	_tech_points_ui.position = _union_ui.position + Vector2(0.0, 70.0)
 	_tech_points_ui.size = Vector2(ROSTER_WIDTH, 30.0)
 	add_child(_tech_points_ui)
+	# Placeholder until Campfires exist: every battle starts with the active team's full Tech
+	# Points, each ally adding their Tech Skill. The design keeps spent points spent instead.
+	config.party.tech_points = Characters.TECH_SKILL_PLACEHOLDER * config.get_active_allies().size()
 	_tech_points_ui.refresh(config.party.tech_points)
 
 
@@ -671,6 +683,236 @@ func _resolve_enemy_attacks(attackers: Array[CombatUnit]) -> void:
 		_end_battle(false)
 
 
+# --- Techniques ---------------------------------------------------------------------------------
+
+func _process(_delta: float) -> void:
+	if _is_over:
+		return
+	if _tech_menu == null:
+		if Input.is_action_just_pressed(TetrisControls.ACTION_TECHNIQUES):
+			open_techniques()
+		return
+	_handle_technique_input()
+
+
+## Opens the Techniques menu and pauses the board until it closes.
+func open_techniques() -> void:
+	if _tech_menu != null or _is_over:
+		return
+	_set_board_paused(true)
+	_tech_entries = list_techniques()
+	_tech_selected = 0
+	for i in _tech_entries.size():
+		if _tech_entries[i].blocked_reason == "":
+			_tech_selected = i
+			break
+	_tech_targeting = false
+	_tech_menu = UITechniqueMenu.new()
+	# The board's clean readout font rather than the project's pixel font, which is unreadable at
+	# menu sizes.
+	_tech_menu.theme = (_grid.get_node("UI") as Control).theme
+	_tech_menu.custom_minimum_size.x = _player_board_rect.size.x - 20.0
+	_tech_menu.position = _player_board_rect.position + Vector2(10.0, 110.0)
+	add_child(_tech_menu)
+	_refresh_technique_menu()
+
+
+func close_techniques() -> void:
+	if _tech_menu == null:
+		return
+	_tech_menu.queue_free()
+	_tech_menu = null
+	_tech_targeting = false
+	_enemy_roster.selected_index = -1
+	# Space confirms in the menu and holds a block on the board: let the press end before the board
+	# reads input again, or confirming a Technique would also swap the hold.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if _tech_menu == null and not _is_over:
+		_set_board_paused(false)
+
+
+## Every Technique the team provides, each with why it cannot be used right now, if it cannot.
+func list_techniques() -> Array[UITechniqueMenu.Entry]:
+	var entries: Array[UITechniqueMenu.Entry] = []
+	for ally in config.allies:
+		for technique in Characters.get_techniques(ally.display_name):
+			var reason: = ""
+			if ally.is_downed():
+				reason = "%s is down." % ally.display_name
+			elif ally.has_effect(StatusEffectDefs.STUN):
+				reason = "%s is stunned." % ally.display_name
+			elif config.party.tech_points < technique.cost:
+				reason = "Not enough TP."
+			elif technique.display_name == Characters.TECH_OPPORTUNITY \
+					and ally.block_types.is_empty():
+				reason = "%s holds no block." % ally.display_name
+			entries.append(UITechniqueMenu.Entry.new(ally, technique, reason))
+	return entries
+
+
+func _refresh_technique_menu() -> void:
+	_tech_menu.show_list(
+		_tech_entries, _tech_selected, config.party.tech_points, _tech_targeting)
+
+
+func _handle_technique_input() -> void:
+	if _tech_targeting:
+		var step: = 0
+		if Input.is_action_just_pressed(TetrisControls.ACTION_MENU_LEFT) \
+				or Input.is_action_just_pressed(TetrisControls.ACTION_MENU_UP):
+			step = -1
+		elif Input.is_action_just_pressed(TetrisControls.ACTION_MENU_RIGHT) \
+				or Input.is_action_just_pressed(TetrisControls.ACTION_MENU_DOWN):
+			step = 1
+		if step != 0:
+			_tech_target = _next_living_enemy(_tech_target, step)
+			_enemy_roster.selected_index = _tech_target
+		elif Input.is_action_just_pressed(TetrisControls.ACTION_MENU_CONFIRM):
+			use_technique(_tech_entries[_tech_selected], _tech_target)
+		elif Input.is_action_just_pressed(TetrisControls.ACTION_MENU_BACK):
+			_tech_targeting = false
+			_enemy_roster.selected_index = -1
+			_refresh_technique_menu()
+		return
+
+	if Input.is_action_just_pressed(TetrisControls.ACTION_TECHNIQUES) \
+			or Input.is_action_just_pressed(TetrisControls.ACTION_MENU_BACK):
+		close_techniques()
+	elif Input.is_action_just_pressed(TetrisControls.ACTION_MENU_UP) \
+			and not _tech_entries.is_empty():
+		_tech_selected = posmod(_tech_selected - 1, _tech_entries.size())
+		_refresh_technique_menu()
+	elif Input.is_action_just_pressed(TetrisControls.ACTION_MENU_DOWN) \
+			and not _tech_entries.is_empty():
+		_tech_selected = posmod(_tech_selected + 1, _tech_entries.size())
+		_refresh_technique_menu()
+	elif Input.is_action_just_pressed(TetrisControls.ACTION_MENU_CONFIRM):
+		_choose_technique()
+
+
+# Confirm on a row: a single-target Technique asks for its target first; the rest go off at once.
+func _choose_technique() -> void:
+	if _tech_entries.is_empty():
+		return
+	var entry: = _tech_entries[_tech_selected]
+	if entry.blocked_reason != "":
+		return
+	if entry.ability.targets == Ability.Targets.ONE_ENEMY:
+		_tech_targeting = true
+		_tech_target = _next_living_enemy(-1, 1)
+		_enemy_roster.selected_index = _tech_target
+		_refresh_technique_menu()
+		return
+	use_technique(entry)
+
+
+# The next enemy still standing from `from` in direction `step`, wrapping round.
+func _next_living_enemy(from: int, step: int) -> int:
+	var count: = config.enemies.size()
+	for i in range(1, count + 1):
+		var index: = posmod(from + step*i, count)
+		if not config.enemies[index].is_downed():
+			return index
+	return -1
+
+
+## Spends the Technique's Tech Points and resolves it. `target_index` is the enemy picked for a
+## single-target Technique; the others ignore it.
+func use_technique(entry: UITechniqueMenu.Entry, target_index: int = -1) -> void:
+	var ally: = entry.ally
+	var ability: = entry.ability
+	config.party.tech_points -= ability.cost
+	_tech_points_ui.refresh(config.party.tech_points)
+	close_techniques()
+
+	if ability.display_name == Characters.TECH_OPPORTUNITY:
+		_grid.force_next_block(ally.block_types.pick_random())
+		_show_board_notice(
+			"OPPORTUNITY!", "%s's block comes next" % ally.display_name, Color("5fd4ff"))
+		return
+
+	var targets: Array[CombatUnit] = []
+	if ability.targets == Ability.Targets.ONE_ENEMY:
+		if target_index >= 0 and not config.enemies[target_index].is_downed():
+			targets.append(config.enemies[target_index])
+	else:
+		targets.assign(config.enemies.filter(
+			func(enemy: CombatUnit) -> bool: return not enemy.is_downed()))
+
+	# Rapid Fire goes again for every five stacks of Olister's Vicious Aim.
+	var volleys: = 1
+	if ability.display_name == Characters.TECH_RAPID_FIRE:
+		volleys += ally.vicious_aim_stacks / Characters.RAPID_FIRE_STACKS_PER_REPEAT
+
+	var results: Array[AttackResult] = []
+	var total: = 0
+	var hits: = 0
+	for volley in volleys:
+		for target in targets:
+			if target.is_downed():
+				continue
+			var result: = AttackResolver.resolve(
+				ally, target, AttackResolver.Kind.TECHNIQUE, config.party.level, 1.0, ability)
+			results.append(result)
+			if result.was_dodged:
+				continue
+			hits += 1
+			total += target.take_damage(result.damage)
+			_enemy_roster.play_hit(config.enemies.find(target))
+
+	_enemy_roster.refresh()
+	if not results.is_empty():
+		_show_attack_popup(results, total, _enemy_board_rect)
+		_play_impact(results)
+		_spawn_attack_fx(results, _enemy_board_rect)
+
+	if ability.display_name == Characters.TECH_EXPLOSIVE_ARROW:
+		for i in hits:
+			_flare_enemy_block()
+
+	if _get_front_unit(config.enemies) == null:
+		_end_battle(true)
+
+
+# Explosive Arrow's Burn. The enemy board is a scripted picture redrawn every Round, so the burn is
+# shown, not kept: a random run of its blocks flares and fades. See DESIGN_ALIGNMENT.md.
+func _flare_enemy_block() -> void:
+	var board: Node2D = _enemy_board.grid
+	var filled: Array[Vector2i] = []
+	for x in board.gridWidth:
+		for y in range(board.vanishZone, board.gridHeight):
+			if board.grid[x][y] != 0:
+				filled.append(Vector2i(x, y))
+	if filled.is_empty():
+		return
+	var start: Vector2i = filled.pick_random()
+	var side: float = board.spriteSize * _board_scale
+	for dx in 4:
+		var cell: = start + Vector2i(dx, 0)
+		if cell not in filled:
+			break
+		var flare: = ColorRect.new()
+		flare.color = Color(1.0, 0.45, 0.1, 0.75)
+		flare.size = Vector2(side, side)
+		flare.position = board.to_global(board.cellToLocal(cell)) - flare.size*0.5
+		flare.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		flare.z_index = 5
+		add_child(flare)
+		var tween: = flare.create_tween()
+		tween.tween_property(flare, "modulate:a", 0.0, 1.4).set_delay(0.6)
+		tween.tween_callback(flare.queue_free)
+	CombatFX.spawn(self, CombatFX.HIT_SMALL, board.to_global(board.cellToLocal(start)), 60.0, 6)
+	# After the damage number has had its moment, which plays over the same board.
+	await get_tree().create_timer(1.0).timeout
+	_show_board_notice_on("BURNING!", "a block on their board", Color("ff8a3d"), _enemy_board_rect)
+
+
+func _set_board_paused(paused: bool) -> void:
+	_grid.set_physics_process(not paused)
+	(_grid.get_node("LockTimer") as Timer).paused = paused
+
+
 # --- Block effects ------------------------------------------------------------------------------
 
 ## Puts Burn, Freeze or Thorns on a random piece on the player's board, or drops Junkdrop's pieces
@@ -740,6 +982,11 @@ func _announce_block_effect(id: String, tier: int) -> void:
 
 
 func _show_board_notice(headline: String, subtitle: String, color: Color) -> void:
+	_show_board_notice_on(headline, subtitle, color, _player_board_rect)
+
+
+# Queued with the player's notices, so call-outs never stack whichever board they are over.
+func _show_board_notice_on(headline: String, subtitle: String, color: Color, rect: Rect2) -> void:
 	var now: = Time.get_ticks_msec()
 	var start: = maxi(now + int(STATUS_POPUP_DELAY*1000.0), _next_notice_msec)
 	_next_notice_msec = start + int(NOTICE_GAP*1000.0)
@@ -748,7 +995,7 @@ func _show_board_notice(headline: String, subtitle: String, color: Color) -> voi
 		return
 	var popup: = UICombatPopup.new()
 	add_child(popup)
-	popup.play_notice(headline, subtitle, color, _player_board_rect)
+	popup.play_notice(headline, subtitle, color, rect)
 
 
 # --- Shared ------------------------------------------------------------------------------------
