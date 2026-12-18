@@ -85,6 +85,15 @@ def check(args):
         return 1
     print("boot: clean", flush=True)
 
+    code, lines = call(["--headless", "--script", "res://tools/test_block_effects.gd"])
+    for line in lines:
+        if line.startswith(("test_block_effects:", "  FAIL")):
+            print(line, flush=True)
+    found = problems(lines)
+    if code or found:
+        print("\n".join(found))
+        return 1
+
     # Content last: a dialogue mistake should not hide a script error, and vice versa.
     return subprocess.call([sys.executable, os.path.join(ROOT, "tools", "check_content.py")])
 

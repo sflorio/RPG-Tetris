@@ -79,6 +79,36 @@ var gravity_modifier: int = 0:
 ## Each row has one gap.
 @export var junk_rows: int = 0
 
+## Which locked piece each cell came from, so an effect can land on "a block" as the design means
+## it: one whole piece. 0 is no piece (empty, or the piece still falling). Junk rows count in fours.
+var cellPiece = []
+
+## Whatever combat has put on each cell, or null. Every cell of one piece shares the same
+## Dictionary, so changing it changes the whole piece. The board stores tags, moves them with their
+## cells and draws them; what a tag means is decided in src/combat/. Keys the board reads:
+##   "id"       set by [method tagPiece]
+##   "armor"    clears the cell survives: a full line holding one keeps that cell, minus one armor,
+##              merged with "on_crack", and the line does not count as cleared (Freeze)
+##   "on_crack" Dictionary merged into the cell's own copy of the tag when armor is spent
+##   "tint"     Color the block is modulated by
+##   "overlay"  Color drawn over the cell
+##   "pattern"  "crack" or "spikes", drawn over the cell
+##   "label"    short text drawn in the cell, e.g. rounds left
+var cellTag = []
+
+var _lastPieceId := 0
+var _lastTagId := 0
+
+## Sent when a locked piece completes lines, before [signal lines_cleared]: the tags of every
+## tagged cell the clear removed (one entry per cell), how many cells an "armor" tag kept on the
+## board, and the colour index of the piece that did it. Sent even when no line counted, since a
+## line of frozen cells cracks without clearing.
+signal cells_cleared(removed_tags: Array, cracked: int, block_type: int)
+
+var _lastRemovedTags: Array = []
+var _lastCracked := 0
+var _lastFullLines := 0
+
 var _battle_over := false
 
 
@@ -94,8 +124,18 @@ func _apply_battle_setup() -> void:
 	for i in rows:
 		var y := gridHeight - 1 - i
 		var gap := randi() % gridWidth
+		# Junk has no pieces of its own; every run of up to four cells counts as one, so a board
+		# that is only junk can still take a block effect.
+		var run := 0
 		for x in gridWidth:
 			grid[x][y] = 0 if x == gap else randi_range(1, 7)
+			if grid[x][y] == 0:
+				run = 0
+				continue
+			if run % 4 == 0:
+				_lastPieceId += 1
+			run += 1
+			cellPiece[x][y] = _lastPieceId
 
 
 ## Ends the battle from outside the board, used by [TetrisBattle] when every enemy is defeated.
@@ -118,6 +158,8 @@ func _ready():
 	gridOffsetX = $UI/Border.position.x + BORDER_OFFSET
 	gridOffsetY = $UI/Border.position.y - (vanishZone-1)*spriteSize
 	grid = MatrixOperations.create2DMatrix(gridWidth, gridHeight, 0)
+	cellPiece = MatrixOperations.create2DMatrix(gridWidth, gridHeight, 0)
+	cellTag = MatrixOperations.create2DMatrix(gridWidth, gridHeight, null)
 	_apply_battle_setup()
 
 	currentBag = newBag()
@@ -204,6 +246,8 @@ func drawGrid():
 			circle.scale = Vector2(2,2)
 			circle.centered = false
 			add_child(circle)
+			if cellTag[x][y] != null and grid[x][y] != 0 and y >= vanishZone:
+				_drawTag(cellTag[x][y], circle.position, circle)
 
 func addPiece():
 	for x in currentPiece.shape.size():
@@ -328,11 +372,14 @@ func afterDrop():
 	# RPG integration: remember which piece just locked before the reference is thrown away, so the
 	# damage rules can tell a square clear from a line clear.
 	var locked_piece: int = currentPiece.getColorIndex()
+	_stampPiece()
 
 	currentPiece = Piece.new()
 	var cleared: int = checkAndClearFullLines()
 
 	# RPG integration: report the clear so the battle can turn it into character attacks.
+	if _lastFullLines > 0:
+		cells_cleared.emit(_lastRemovedTags, _lastCracked, locked_piece)
 	if cleared > 0:
 		lines_cleared.emit(cleared, locked_piece)
 
@@ -420,6 +467,8 @@ func checkGameOver():
 func checkAndClearFullLines() -> int:
 	var cleared = 0
 	var cleared_rows: Array[int] = []
+	var removed_tags: Array = []
+	var cracked := 0
 	for y in range(gridHeight):
 		var fullLine = true
 		for x in range(gridWidth):
@@ -427,17 +476,38 @@ func checkAndClearFullLines() -> int:
 				fullLine = false
 				break;
 		if fullLine:
-			cleared+=1
 			cleared_rows.append(y)
-			#Clear line
+			# RPG integration: armored cells (Freeze) survive the clear, cracked. A line that kept
+			# any of them stays where it is and does not count.
+			var kept := 0
 			for x in range(gridWidth):
+				var tag = cellTag[x][y]
+				if tag != null and tag.get("armor", 0) > 0:
+					var crackedTag: Dictionary = tag.duplicate()
+					crackedTag.armor = tag.armor - 1
+					crackedTag.merge(tag.get("on_crack", {}), true)
+					cellTag[x][y] = crackedTag
+					kept += 1
+					continue
+				if tag != null:
+					removed_tags.append(tag)
 				grid[x][y] = 0
+				cellPiece[x][y] = 0
+				cellTag[x][y] = null
+			cracked += kept
+			if kept > 0:
+				continue
+			cleared+=1
 			#Move everything down
 			for j in range(y,0,-1):
 				for i in range(gridWidth):
 					if (grid[i][j] == 0) && (grid[i][j-1] != 0):
 						grid[i][j] = grid[i][j-1]
 						grid[i][j-1] = 0
+						cellPiece[i][j] = cellPiece[i][j-1]
+						cellPiece[i][j-1] = 0
+						cellTag[i][j] = cellTag[i][j-1]
+						cellTag[i][j-1] = null
 			#Draw clear particle
 			var particle = ClearParticle.instantiate()
 			particle.position.x = gridOffsetX + spriteSize*gridWidth/2.0
@@ -446,6 +516,9 @@ func checkAndClearFullLines() -> int:
 			particle.setBoxRange(spriteSize*gridWidth/2.0)
 			add_child(particle)
 			particle.emit()
+	_lastRemovedTags = removed_tags
+	_lastCracked = cracked
+	_lastFullLines = cleared_rows.size()
 	# RPG integration: the board itself reacts to a clear, so a Tetris does not look like a single.
 	for row in cleared_rows:
 		_spawn_line_flash(row, float(cleared) / 4.0)
@@ -610,3 +683,158 @@ func deletePieceFromGrid():
 			if currentPiece.shape[x][y] != 0:
 				grid[x+currentPiece.positionInGrid.x][y+currentPiece.positionInGrid.y] = 0
 	
+
+
+# --- RPG integration: per-cell state ----------------------------------------
+
+# Gives the piece that just locked an id of its own, so effects can find it again later.
+func _stampPiece() -> void:
+	_lastPieceId += 1
+	for x in currentPiece.shape.size():
+		for y in currentPiece.shape[0].size():
+			if currentPiece.shape[x][y] != 0:
+				cellPiece[currentPiece.positionInGrid.x + x][currentPiece.positionInGrid.y + y] = _lastPieceId
+
+
+## Ids of the locked pieces with at least one cell on the visible board. With `untagged_only`,
+## only pieces none of whose cells carry a tag.
+func getLockedPieces(untagged_only: bool = false) -> Array[int]:
+	var ids: Array[int] = []
+	var tagged: Array[int] = []
+	for x in range(gridWidth):
+		for y in range(vanishZone, gridHeight):
+			var id: int = cellPiece[x][y]
+			if id == 0 or grid[x][y] == 0:
+				continue
+			if cellTag[x][y] != null and id not in tagged:
+				tagged.append(id)
+			if id not in ids:
+				ids.append(id)
+	if untagged_only:
+		return ids.filter(func(id: int) -> bool: return id not in tagged)
+	return ids
+
+
+## Puts `tag` on every cell of a locked piece, replacing what was there. Returns the tag's id, or 0
+## if the piece has no cells left.
+func tagPiece(pieceId: int, tag: Dictionary) -> int:
+	_lastTagId += 1
+	tag.id = _lastTagId
+	var tagged := 0
+	for x in range(gridWidth):
+		for y in range(gridHeight):
+			if cellPiece[x][y] == pieceId and grid[x][y] != 0:
+				cellTag[x][y] = tag
+				tagged += 1
+	return _lastTagId if tagged > 0 else 0
+
+
+## Every distinct tag on the board, keyed by id. Cracked cells carry their own copy, so one effect
+## can be spread over several Dictionaries under the same id; any one of them is returned.
+func getTags() -> Dictionary:
+	var tags := {}
+	for x in range(gridWidth):
+		for y in range(gridHeight):
+			if cellTag[x][y] != null:
+				tags[cellTag[x][y].id] = cellTag[x][y]
+	return tags
+
+
+## Sets `key` to `value` on every cell carrying tag `tagId`, including cracked copies.
+func setTagValue(tagId: int, key: String, value) -> void:
+	for x in range(gridWidth):
+		for y in range(gridHeight):
+			if cellTag[x][y] != null and cellTag[x][y].id == tagId:
+				cellTag[x][y][key] = value
+
+
+## Takes tag `tagId` off its cells and leaves the blocks.
+func removeTag(tagId: int) -> void:
+	for x in range(gridWidth):
+		for y in range(gridHeight):
+			if cellTag[x][y] != null and cellTag[x][y].id == tagId:
+				cellTag[x][y] = null
+
+
+## Removes every cell carrying tag `tagId`, leaving holes; nothing above falls. Returns the cells
+## removed, so effects can be drawn where they were.
+func removeTaggedCells(tagId: int) -> Array[Vector2i]:
+	var removed: Array[Vector2i] = []
+	for x in range(gridWidth):
+		for y in range(gridHeight):
+			if cellTag[x][y] != null and cellTag[x][y].id == tagId:
+				grid[x][y] = 0
+				cellPiece[x][y] = 0
+				cellTag[x][y] = null
+				removed.append(Vector2i(x, y))
+	return removed
+
+
+## Position of a cell's centre in this node's space.
+func cellToLocal(cell: Vector2i) -> Vector2:
+	return Vector2(gridOffsetX + (cell.x + 0.5)*spriteSize, gridOffsetY + (cell.y + 0.5)*spriteSize)
+
+
+## Redraws the board after something outside it changed cells.
+func refresh() -> void:
+	drawGrid()
+	if currentPiece != null and currentPiece.shape != null:
+		drawDroppingPoint()
+
+
+# Draws what a tag looks like over one cell, from the keys documented on [member cellTag].
+func _drawTag(tag: Dictionary, topLeft: Vector2, block: Sprite2D) -> void:
+	if tag.has("tint"):
+		block.modulate = tag.tint
+	if tag.has("overlay"):
+		var cover := ColorRect.new()
+		cover.color = tag.overlay
+		cover.size = Vector2(spriteSize, spriteSize)
+		cover.position = topLeft
+		cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cover.z_index = 1
+		add_child(cover)
+	match tag.get("pattern", ""):
+		"crack":
+			var line := Line2D.new()
+			line.width = 2.0
+			line.default_color = Color(1, 1, 1, 0.9)
+			for p in [Vector2(0.2, 0.1), Vector2(0.45, 0.45), Vector2(0.3, 0.6), Vector2(0.75, 0.9)]:
+				line.add_point(topLeft + p*spriteSize)
+			line.z_index = 1
+			add_child(line)
+		"spikes":
+			var spikes := Polygon2D.new()
+			var side := float(spriteSize)
+			var t := side*0.3
+			spikes.polygon = PackedVector2Array([
+				Vector2(0, 0), Vector2(t, 0), Vector2(0, t),
+				Vector2(side, 0), Vector2(side, t), Vector2(side - t, 0),
+				Vector2(side, side), Vector2(side - t, side), Vector2(side, side - t),
+				Vector2(0, side), Vector2(0, side - t), Vector2(t, side),
+			])
+			spikes.polygons = [
+				PackedInt32Array([0, 1, 2]), PackedInt32Array([3, 4, 5]),
+				PackedInt32Array([6, 7, 8]), PackedInt32Array([9, 10, 11]),
+			]
+			spikes.color = tag.get("pattern_color", Color(0.2, 0.95, 0.35))
+			spikes.position = topLeft
+			spikes.z_index = 1
+			add_child(spikes)
+	if tag.has("label"):
+		var text := Label.new()
+		text.text = str(tag.label)
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		text.add_theme_font_size_override("font_size", 16)
+		text.add_theme_color_override("font_outline_color", Color.BLACK)
+		text.add_theme_constant_override("outline_size", 6)
+		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# The board's own readout font; the project default is a pixel font that turns 5 into S.
+		text.theme = $UI.theme
+		text.z_index = 1
+		add_child(text)
+		# Centred by hand: a Label grows to its font's height, which with the board's theme is
+		# taller than a cell, so its own vertical centring would sit the number on the cell below.
+		var height := text.get_minimum_size().y
+		text.size = Vector2(spriteSize, height)
+		text.position = topLeft + Vector2(0, (spriteSize - height)/2.0)

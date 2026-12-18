@@ -99,6 +99,16 @@ var _board_scale: = 1.0
 ## Full-screen rectangle used for impact flashes.
 var _flash: ColorRect = null
 
+## Burn, Freeze and Thorns on the player's board.
+var _block_effects: BlockEffects = null
+
+## When the next board notice may start, in msec, so several in one moment play one after another
+## rather than on top of each other.
+var _next_notice_msec: = 0
+
+## Seconds a board notice is given before the next one replaces it.
+const NOTICE_GAP: = 1.1
+
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -156,8 +166,10 @@ func _add_boards(viewport_size: Vector2) -> void:
 	# Fall speed comes from the party's Gravity stat, not from the enemies present.
 	_grid.start_level = maxi(config.party.gravity, 1)
 	_grid.junk_rows = config.junk_rows
+	_grid.cells_cleared.connect(_on_cells_cleared)
 	_grid.lines_cleared.connect(_on_lines_cleared)
 	_grid.round_finished.connect(_on_round_finished)
+	_block_effects = BlockEffects.new(_grid)
 	_grid.piece_rotated.connect(_on_piece_rotated)
 	_grid.rotation_blocked.connect(_on_rotation_blocked)
 	_grid.battle_finished.connect(_on_grid_battle_finished)
@@ -474,6 +486,10 @@ func _on_round_finished(_round_number: int) -> void:
 		if delta != 0:
 			_enemy_roster.play_tick(i, delta)
 
+	var burned: = _block_effects.tick()
+	if not burned.is_empty():
+		_show_burned_away(burned)
+
 	# Haste guarantees the hasted ally's block comes next.
 	for ally in config.get_active_allies():
 		if ally.has_effect(StatusEffectDefs.HASTE) and not ally.block_types.is_empty():
@@ -638,6 +654,9 @@ func _resolve_enemy_attacks(attackers: Array[CombatUnit]) -> void:
 		results.append(result)
 		if not result.was_dodged and randf() < ENEMY_STATUS_CHANCE:
 			var inflicted: String = StatusEffectDefs.ENEMY_INFLICTABLE.pick_random()
+			if BlockEffects.is_block_effect(inflicted):
+				apply_block_effect(inflicted)
+				continue
 			# apply_effect returns null when the effect cancelled against another one, so only
 			# what actually took hold gets announced.
 			var effect: = target.apply_effect(inflicted)
@@ -650,6 +669,73 @@ func _resolve_enemy_attacks(attackers: Array[CombatUnit]) -> void:
 
 	if _get_front_unit(config.allies) == null:
 		_end_battle(false)
+
+
+# --- Block effects ------------------------------------------------------------------------------
+
+## Puts Burn, Freeze or Thorns on a random piece on the player's board and announces it. Returns
+## false when there was no piece to put it on.
+func apply_block_effect(id: String, tier: int = StatusEffect.TIER_NORMAL) -> bool:
+	if not _block_effects.apply(id, tier):
+		return false
+	_grid.refresh()
+	_announce_block_effect(id, tier)
+	return true
+
+
+# A clear that took Thorns with it hurts whoever's block made it; one that cracked frozen blocks
+# says so, since the line it was in stays and does not attack.
+func _on_cells_cleared(removed_tags: Array, cracked: int, block_type: int) -> void:
+	var fraction: = BlockEffects.thorns_fraction(removed_tags)
+	if fraction > 0.0:
+		# A block nobody holds was still cleared by the team; the front ally takes the thorns.
+		var victim: = config.find_ally_for_block(block_type)
+		if victim == null:
+			victim = _get_front_unit(config.allies)
+		if victim != null:
+			var dealt: = victim.take_damage(maxi(1, roundi(victim.stats.max_hp * fraction)))
+			_ally_roster.play_tick(config.allies.find(victim), -dealt)
+			_ally_roster.refresh()
+			_show_board_notice(
+				"THORNS!", "%s takes %d" % [victim.display_name, dealt], Color("4fdc6a"))
+			if _get_front_unit(config.allies) == null:
+				_end_battle(false)
+				return
+	if cracked > 0:
+		_show_board_notice(
+			"CRACKED!", "frozen blocks need one more clear", BlockEffects.FREEZE_TINT)
+
+
+func _show_burned_away(cells: Array[Vector2i]) -> void:
+	for cell in cells:
+		CombatFX.spawn(self, CombatFX.HIT_SMALL, _grid.to_global(_grid.cellToLocal(cell)), 40.0, 4)
+	_show_board_notice("BURNED AWAY!", "the fire left holes", BlockEffects.BURN_TINT)
+
+
+func _announce_block_effect(id: String, tier: int) -> void:
+	var subtitle: = ""
+	match id:
+		StatusEffectDefs.BURN:
+			subtitle = "clear it within %d rounds" % StatusEffectDefs.get_rounds(id, tier)
+		StatusEffectDefs.FREEZE:
+			subtitle = "a block needs clearing twice"
+		StatusEffectDefs.THORNS:
+			subtitle = "clearing it hurts"
+	_show_board_notice(StatusEffectDefs.get_callout(id), subtitle,
+		Color("ff8a3d") if id == StatusEffectDefs.BURN else
+		(BlockEffects.FREEZE_TINT if id == StatusEffectDefs.FREEZE else Color("4fdc6a")))
+
+
+func _show_board_notice(headline: String, subtitle: String, color: Color) -> void:
+	var now: = Time.get_ticks_msec()
+	var start: = maxi(now + int(STATUS_POPUP_DELAY*1000.0), _next_notice_msec)
+	_next_notice_msec = start + int(NOTICE_GAP*1000.0)
+	await get_tree().create_timer((start - now)/1000.0).timeout
+	if _is_over or not is_inside_tree():
+		return
+	var popup: = UICombatPopup.new()
+	add_child(popup)
+	popup.play_notice(headline, subtitle, color, _player_board_rect)
 
 
 # --- Shared ------------------------------------------------------------------------------------

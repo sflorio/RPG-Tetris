@@ -4,8 +4,7 @@
 ## the single record of what the game is supposed to have. [method is_implemented] says which ones
 ## currently do anything.
 ##
-## The remaining per-block effects (Burn, Freeze, Thorns) need the board to track a state per cell
-## rather than just a colour, which is a change to the board itself — see DESIGN_ALIGNMENT.md.
+## Burn, Freeze and Thorns sit on pieces on the board rather than on units; [BlockEffects] runs them.
 class_name StatusEffectDefs extends RefCounted
 
 # --- Unit effects ---
@@ -97,18 +96,18 @@ const DEFS: = {
 			+ "faster is a placeholder — see PRESSURE_LEVELS_PER_UNIT.",
 	},
 	BURN: {
-		"positive": false, "implemented": false, "rounds": {-1: 7, 0: 5, 1: 3},
-		"note": "Blocks burn away, leaving holes. Needs per-block state.",
+		"positive": false, "implemented": true, "rounds": {-1: 7, 0: 5, 1: 3},
+		"note": "A piece on the board burns away after this many Rounds, leaving holes.",
 	},
 	FREEZE: {
-		"positive": false, "implemented": false, "rounds": {-1: 5, 0: 5, 1: 5},
-		"note": "Blocks must be cleared twice, and the first clear does not attack. "
-			+ "Needs per-block state.",
+		"positive": false, "implemented": true,
+		"note": "A piece must be cleared twice; the first clear cracks it and does not attack. "
+			+ "The design gives no duration, so it lasts until cleared.",
 	},
 	THORNS: {
-		"positive": false, "implemented": false, "rounds": {-1: 3, 0: 5, 1: 7},
+		"positive": false, "implemented": true, "rounds": {-1: 3, 0: 5, 1: 7},
 		"percent": {-1: 5.0, 0: 7.0, 1: 10.0},
-		"note": "Clearing thorned blocks damages the clearing character. Needs per-block state.",
+		"note": "Clearing a thorned piece costs the clearing character this % of max HP.",
 	},
 }
 
@@ -150,7 +149,7 @@ const PRESSURE_LEVELS_PER_UNIT: = 1
 
 ## Negative effects an enemy can inflict today. Used to pick one at random when an attack lands.
 const ENEMY_INFLICTABLE: Array[String] = [
-	POISON, BLEED, BLIND, STUN, SHOCK, CONFUSION, INFECTION, PRESSURE,
+	POISON, BLEED, BLIND, STUN, SHOCK, CONFUSION, INFECTION, PRESSURE, BURN, FREEZE, THORNS,
 ]
 
 ## Effects that act on the whole board rather than on one unit's body.

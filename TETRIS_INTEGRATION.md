@@ -223,10 +223,32 @@ so it is the single record of what the game is meant to have.
 | Pressure | Blocks fall faster, one level per afflicted ally | yes |
 | Infection | 30% per infected ally per Round to push a Xenoblock into the queue | yes |
 | Junkdrop | Drops extra blocks onto the board | needs a forced drop |
-| Burn / Freeze / Thorns | Blocks decay / clear twice / hurt you | needs per-block state |
+| Burn | A piece on the board burns away after 7/5/3 Rounds, leaving holes | yes |
+| Freeze | A piece must be cleared twice; the first clear cracks it, and that line does not attack | yes |
+| Thorns | Clearing a thorned piece costs the clearer 5/7/10% max HP; wears off after 3/5/7 Rounds | yes |
 
 **Compound effects**: applying Renew while Poisoned or Bleeding clears both, per
 the design's Compound Effects table.
+
+### Block effects: Burn, Freeze, Thorns
+
+These sit on pieces already on the board, not on units. The design applies them
+to "a random block", and a Block in the design is one Tetris piece, so the board
+remembers which locked piece every cell came from (`Grid.cellPiece`) and keeps a
+tag per cell (`Grid.cellTag`) that moves with the cell when lines clear. The board
+only stores and draws tags; `src/combat/status/block_effects.gd` decides what they
+do. Junk rows count as pieces in runs of four, so a fresh board can take one too.
+
+- **Freeze** is armor: a full line holding frozen cells clears everything else,
+  keeps those cells cracked, and does not drop or count, so it makes no attack.
+  The next clear of that row removes them for real.
+- **Thorns** hurts the character whose block made the clear, once per thorned
+  piece in it. A block nobody holds still hurts the team: the front ally takes it.
+- Enemies can inflict all three through the same placeholder 18% roll as the
+  other effects; they land on an untagged piece when there is one.
+
+`tools/test_block_effects.gd` plays each one through on a real board and is part
+of `godot.py check`.
 
 ### Making them legible
 
@@ -243,6 +265,9 @@ notices it:
 | Charged | A `+N TP` notice, and the TP readout beside the board jumps |
 | Pressure | The strip reads `PRESSURE 5 / blocks fall faster` |
 | Infection | A `XENOBLOCK!` notice when a corrupted block is queued |
+| Burn | The piece glows orange with the Rounds left on each cell; `BURNED AWAY!` when it goes |
+| Freeze | The piece is iced over, then shows a crack; `CRACKED!` when a line keeps it |
+| Thorns | Green spikes in each cell's corners; `THORNS!` with the damage taken |
 
 On top of that, a strip above the board lists every effect currently changing how
 it plays, with rounds remaining and what it does — `BLIND+ 3 / board hidden`,
@@ -335,10 +360,7 @@ Select the `Combat` node in `src/main.tscn` and untick **Use Tetris Combat**.
 
 ## Not done yet
 
-**The three per-block effects** — Burn, Freeze, Thorns. All
-five need the same thing: the board storing a *state per cell* alongside its
-colour. `grid[x][y]` is only a colour index today, so there is nowhere to record
-"this block is frozen". One change to `Grid` unlocks all of them.
+**Junkdrop**, the last status effect: it needs the board to accept a forced drop.
 
 **Enemy variety.** Every enemy uses a Basic Attack on a speed-derived timer. The
 design gives them attack tables, so specific enemies should inflict specific

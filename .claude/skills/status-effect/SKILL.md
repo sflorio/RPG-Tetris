@@ -18,9 +18,11 @@ is listed there with tiers (-1 weak, 0 normal, +1 strong), rounds, stacks and `"
 | Call-out when it lands | `StatusEffectDefs.get_callout` + `src/combat/ui/ui_combat_popup.gd` |
 | Who can inflict it | `src/combat/characters.gd` |
 
-Golden, Charged, Burn, Freeze and Thorns need **per-cell board state** (`grid[x][y]` in
-`scr/Grid.gd` is only a colour index today). That is a board change; stop and propose the design
-of that change to the user before starting one of these.
+Effects that sit on pieces (Burn, Freeze, Thorns) go through `src/combat/status/block_effects.gd`:
+the board keeps a piece id and a tag Dictionary per cell (`Grid.cellPiece`, `Grid.cellTag`, keys
+documented on `cellTag`) and only stores and draws them. A new per-piece effect is a new tag in
+`BlockEffects._build_tag`; a new *kind* of board behaviour (like Freeze's `armor`) is a board
+change, so propose it to the user first. `tools/test_block_effects.gd` covers them.
 
 ## Steps
 
@@ -30,7 +32,7 @@ of that change to the user before starting one of these.
    legible"). An effect the player can't see is a bug.
 4. Set `"implemented": true` in `DEFS`.
 5. Update the effect tables in `TETRIS_INTEGRATION.md` and the count in `README.md` ("Status
-   effects | N of 14") and `DESIGN_ALIGNMENT.md` Phase 4.
+   effects | N of 17") and `DESIGN_ALIGNMENT.md` Phase 4.
 6. Verify: `python tools/godot.py check`, then look at the battle with the effect active:
    ```bash
    python tools/godot.py shot res://tools/sandbox/combat_sandbox.tscn -f 120 -- --effect=Blind:1

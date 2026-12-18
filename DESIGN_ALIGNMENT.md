@@ -8,9 +8,9 @@ changes to it can be diffed; `tools/fetch_design_vault.py` refreshes it.
 **Status:** the twelve conflicts recorded below are all resolved. Combat runs on
 two boards with named characters, their own abilities, the design's damage
 equation and type chart, Rounds, the Union meter, unit and party stats, a
-scripted enemy team, Xenoblocks, and eleven of the sixteen status effects.
+scripted enemy team, Xenoblocks, and sixteen of the seventeen status effects.
 
-What remains is listed in §4 and §5: the five per-block effects, the progression
+What remains is listed in §4 and §5: Junkdrop, the progression
 systems, and the unit stat values the vault has not written yet.
 
 ---
@@ -174,7 +174,7 @@ The parts that turned out to be right, and were kept rather than rebuilt:
 - [ ] Enemy variety: every enemy currently uses a Basic Attack on a speed-derived
       timer. Real attack tables, Techniques and status application come with Phase 4.
 
-### Phase 4 — status effects and Xenoblocks — **framework done, 13 of 17 effects live**
+### Phase 4 — status effects and Xenoblocks — **framework done, 16 of 17 effects live**
 - [x] Effect framework with `-` / normal / `+` tiers, ticking once per Round.
 - [x] Compound effects: Renew cancels with Bleed and with Poison, clearing both.
 - [x] Shield (halves damage, consumed by stack), Renew, Poison, Bleed (on every
@@ -188,9 +188,19 @@ The parts that turned out to be right, and were kept rather than rebuilt:
 - [x] Effects shown in both rosters, tinted by whether they help or hurt.
 - [x] **Heroism, Charged and Pressure**, from the October vault sync. Charged
       stopped needing per-block state when the design moved it to a unit effect.
-- [ ] **Per-block effects** — Burn, Freeze, Thorns. All three need the board to
-      store a *state per cell* alongside its colour, which is a change to `Grid`
-      itself. That is the next meaningful chunk.
+- [x] **Per-block effects** — Burn, Freeze, Thorns. The board now keeps a piece
+      id and a tag per cell (`Grid.cellPiece`, `Grid.cellTag`); what a tag does is
+      in `src/combat/status/block_effects.gd`. Readings the design leaves open,
+      decided with the user in December 2026:
+      - *"Applied blocks"* and Explosive Arrow's *"a random block"* mean one whole
+        piece already on the board, not one cell.
+      - **Freeze**'s first clear cracks the frozen cells and leaves them in place;
+        the rest of that line clears, the line does not drop, and it makes no
+        attack. The design gives Freeze no duration, so it lasts until cleared
+        (the `5/5/5` rounds the table used to carry were invented and are gone).
+      - **Thorns** costs its percentage once per thorned *piece* in a clear, from
+        the character whose block made it; an unowned block hurts the front ally.
+      - Enemies inflict all three through the shared 18% placeholder roll.
 - [ ] **Junkdrop**, which needs the board to accept a forced drop.
 - [x] **Xenoblock space and rotation.** Settled against SRS: wall kicks are a
       property of the bounding box and rotation centre, never of which cells are

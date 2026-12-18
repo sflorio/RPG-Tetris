@@ -9,7 +9,7 @@ combat, `DESIGN_ALIGNMENT.md` for what is built against the design and what is s
 Godot is at `C:\Godot_v4.7.2-stable_win64_console.exe` (also `$GODOT`). Use the wrapper:
 
 ```bash
-python tools/godot.py check                    # scripts + headless boot + content check (~20s)
+python tools/godot.py check                    # scripts + headless boot + block-effect test + content (~25s)
 python tools/godot.py map MainHall             # an area as a text grid: walls, NPCs, doorways
 python tools/godot.py walk l,l,d,x -- --spawn=Kitchen   # walk headless, report each step's cell
 python tools/godot.py shot res://tools/sandbox/field_sandbox.tscn -f 120 -- --spawn=Quinn --walk=x
