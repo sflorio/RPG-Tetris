@@ -17,6 +17,9 @@ const ICON_SIZE: = 72
 const DRAIN_TIME: = 0.35
 
 const COLOR_TARGET: = Color(1.0, 0.95, 0.85)
+## True Sight: the target the aimed Technique would Perfect Strike.
+const COLOR_PERFECT: = Color(1.0, 0.82, 0.25)
+const PERFECT_MARK: = "  ✦ PERFECT"
 const COLOR_WAITING: = Color(0.72, 0.72, 0.78)
 const COLOR_DOWNED: = Color(0.45, 0.45, 0.5)
 const COLOR_BUFF: = Color(0.55, 0.95, 0.65)
@@ -134,6 +137,9 @@ func refresh() -> void:
 			text_color = COLOR_TARGET if (is_target or _is_ally_roster) else COLOR_WAITING
 
 		_name_labels[i].text = _format_row(unit, is_target)
+		if i == perfect_index and not unit.is_downed():
+			_name_labels[i].text += PERFECT_MARK
+			text_color = COLOR_PERFECT
 		_name_labels[i].add_theme_color_override("font_color", text_color)
 
 		var bar: = _health_bars[i]
@@ -262,6 +268,13 @@ func _play_downed(index: int) -> void:
 var selected_index: = -1:
 	set(value):
 		selected_index = value
+		refresh()
+
+
+## A unit to mark with True Sight's Perfect Strike icon, or -1.
+var perfect_index: = -1:
+	set(value):
+		perfect_index = value
 		refresh()
 
 

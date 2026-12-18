@@ -7,7 +7,8 @@
 ## mystery.
 class_name UITechniqueMenu extends PanelContainer
 
-## One row of the menu: who provides it, the Technique, and why it cannot be used ("" if it can).
+## One row of the menu: who provides it (null for the player's own, e.g. Peek), the Technique, and
+## why it cannot be used ("" if it can).
 class Entry:
 	var ally: CombatUnit
 	var ability: Ability
@@ -85,7 +86,8 @@ func show_list(entries: Array[Entry], selected: int, tech_points: int, targeting
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(name_label)
 		var who: = _make_label(16, color)
-		who.text = entry.ally.display_name
+		# Peek comes from the player's psionic power, not from an ally.
+		who.text = entry.ally.display_name if entry.ally != null else "You"
 		line.add_child(who)
 		var cost: = _make_label(19, color)
 		cost.text = "%d TP" % entry.ability.cost

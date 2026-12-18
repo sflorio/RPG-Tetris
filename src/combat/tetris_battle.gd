@@ -110,6 +110,10 @@ var _tech_selected: = 0
 ## True once a single-target Technique is chosen and the player is picking which enemy.
 var _tech_targeting: = false
 var _tech_target: = -1
+# True Sight's Perfect Strikes, rolled when a target is first aimed at and kept until the Technique
+# is used or the Round ends, so backing out and aiming again cannot fish for a better roll.
+# "ally|technique|target index" -> bool.
+var _perfect_rolls: Dictionary = {}
 
 ## When the next board notice may start, in msec, so several in one moment play one after another
 ## rather than on top of each other.
@@ -481,6 +485,7 @@ func _apply_ability_effects(ability: Ability, target: CombatUnit) -> Array[Statu
 func _on_round_finished(_round_number: int) -> void:
 	if _is_over:
 		return
+	_perfect_rolls.clear()
 
 	# Status effects tick once per Round, before anyone acts. The health change is captured so the
 	# player sees Poison and Renew actually land, rather than watching a bar move for no stated
@@ -724,6 +729,7 @@ func close_techniques() -> void:
 	_tech_menu = null
 	_tech_targeting = false
 	_enemy_roster.selected_index = -1
+	_enemy_roster.perfect_index = -1
 	# Space confirms in the menu and holds a block on the board: let the press end before the board
 	# reads input again, or confirming a Technique would also swap the hold.
 	await get_tree().physics_frame
@@ -748,6 +754,12 @@ func list_techniques() -> Array[UITechniqueMenu.Entry]:
 					and ally.block_types.is_empty():
 				reason = "%s holds no block." % ally.display_name
 			entries.append(UITechniqueMenu.Entry.new(ally, technique, reason))
+	# Peek is the player's own, from a psionic power, so no ally provides it and nothing stops it
+	# but its cost.
+	if config.party.has_power(PartyStats.PEEK):
+		var peek: = Characters.get_peek()
+		var peek_reason: = "Not enough TP." if config.party.tech_points < peek.cost else ""
+		entries.append(UITechniqueMenu.Entry.new(null, peek, peek_reason))
 	return entries
 
 
@@ -766,13 +778,13 @@ func _handle_technique_input() -> void:
 				or Input.is_action_just_pressed(TetrisControls.ACTION_MENU_DOWN):
 			step = 1
 		if step != 0:
-			_tech_target = _next_living_enemy(_tech_target, step)
-			_enemy_roster.selected_index = _tech_target
+			_aim_technique(_next_living_enemy(_tech_target, step))
 		elif Input.is_action_just_pressed(TetrisControls.ACTION_MENU_CONFIRM):
 			use_technique(_tech_entries[_tech_selected], _tech_target)
 		elif Input.is_action_just_pressed(TetrisControls.ACTION_MENU_BACK):
 			_tech_targeting = false
 			_enemy_roster.selected_index = -1
+			_enemy_roster.perfect_index = -1
 			_refresh_technique_menu()
 		return
 
@@ -800,11 +812,45 @@ func _choose_technique() -> void:
 		return
 	if entry.ability.targets == Ability.Targets.ONE_ENEMY:
 		_tech_targeting = true
-		_tech_target = _next_living_enemy(-1, 1)
-		_enemy_roster.selected_index = _tech_target
+		_aim_technique(_next_living_enemy(-1, 1))
 		_refresh_technique_menu()
 		return
 	use_technique(entry)
+
+
+## Selects the Technique named `technique_name` in the open menu and aims it at the first enemy,
+## as if chosen by hand. For the sandbox and tests; returns false when it cannot be aimed.
+func aim_technique(technique_name: String) -> bool:
+	if _tech_menu == null:
+		return false
+	for i in _tech_entries.size():
+		if _tech_entries[i].ability.display_name == technique_name:
+			_tech_selected = i
+			_choose_technique()
+			return _tech_targeting
+	return false
+
+
+# Points the chosen Technique at enemy `index`. With True Sight, a Perfect Strike icon shows on the
+# target when the hit would be one.
+func _aim_technique(index: int) -> void:
+	_tech_target = index
+	_enemy_roster.selected_index = index
+	var perfect: = false
+	if index >= 0 and config.party.has_power(PartyStats.TRUE_SIGHT):
+		perfect = _perfect_roll(_tech_entries[_tech_selected], index)
+	_enemy_roster.perfect_index = index if perfect else -1
+
+
+# The Perfect Strike this Technique would roll against enemy `index`, rolled once per Round. Peek
+# deals nothing, so it never strikes perfectly.
+func _perfect_roll(entry: UITechniqueMenu.Entry, index: int) -> bool:
+	if entry.ally == null:
+		return false
+	var key: = "%s|%s|%d" % [entry.ally.display_name, entry.ability.display_name, index]
+	if not _perfect_rolls.has(key):
+		_perfect_rolls[key] = AttackResolver.roll_perfect_strike(entry.ally)
+	return _perfect_rolls[key]
 
 
 # The next enemy still standing from `from` in direction `step`, wrapping round.
@@ -826,6 +872,10 @@ func use_technique(entry: UITechniqueMenu.Entry, target_index: int = -1) -> void
 	_tech_points_ui.refresh(config.party.tech_points)
 	close_techniques()
 
+	if ability.display_name == Characters.TECH_PEEK:
+		_peek(target_index)
+		return
+
 	if ability.display_name == Characters.TECH_OPPORTUNITY:
 		_grid.force_next_block(ally.block_types.pick_random())
 		_show_board_notice(
@@ -845,6 +895,13 @@ func use_technique(entry: UITechniqueMenu.Entry, target_index: int = -1) -> void
 	if ability.display_name == Characters.TECH_RAPID_FIRE:
 		volleys += ally.vicious_aim_stacks / Characters.RAPID_FIRE_STACKS_PER_REPEAT
 
+	# A single-target Technique keeps the Perfect Strike it was aimed with, which True Sight may
+	# have shown; spent here, so the next use rolls afresh.
+	var aimed_roll: = AttackResolver.ROLL
+	if ability.targets == Ability.Targets.ONE_ENEMY and target_index >= 0:
+		aimed_roll = 1 if _perfect_roll(entry, target_index) else 0
+		_perfect_rolls.erase("%s|%s|%d" % [ally.display_name, ability.display_name, target_index])
+
 	var results: Array[AttackResult] = []
 	var total: = 0
 	var hits: = 0
@@ -853,7 +910,8 @@ func use_technique(entry: UITechniqueMenu.Entry, target_index: int = -1) -> void
 			if target.is_downed():
 				continue
 			var result: = AttackResolver.resolve(
-				ally, target, AttackResolver.Kind.TECHNIQUE, config.party.level, 1.0, ability)
+				ally, target, AttackResolver.Kind.TECHNIQUE, config.party.level, 1.0, ability,
+				aimed_roll if volley == 0 else AttackResolver.ROLL)
 			results.append(result)
 			if result.was_dodged:
 				continue
@@ -873,6 +931,17 @@ func use_technique(entry: UITechniqueMenu.Entry, target_index: int = -1) -> void
 
 	if _get_front_unit(config.enemies) == null:
 		_end_battle(true)
+
+
+# Peek: a thought bubble over the enemy board with what the enemy is thinking.
+func _peek(target_index: int) -> void:
+	if target_index < 0 or target_index >= config.enemies.size():
+		return
+	var enemy: = config.enemies[target_index]
+	var bubble: = UIMindRead.new()
+	bubble.theme = (_grid.get_node("UI") as Control).theme
+	add_child(bubble)
+	bubble.play(enemy.display_name, MindReading.read(enemy, config.allies), _enemy_board_rect)
 
 
 # Explosive Arrow's Burn. The enemy board is a scripted picture redrawn every Round, so the burn is

@@ -70,6 +70,15 @@ static func kind_for_lines(lines: int) -> Kind:
 	return Kind.BASIC
 
 
+## [method resolve]'s `perfect_strike` when the Perfect Strike has not been rolled yet.
+const ROLL: = -1
+
+
+## Rolls `attacker`'s Perfect Strike Chance.
+static func roll_perfect_strike(attacker: CombatUnit) -> bool:
+	return randf() * 100.0 < attacker.get_perfect_strike_chance()
+
+
 ## The ability `attacker` uses for this kind of attack.
 static func ability_for(attacker: CombatUnit, kind: Kind) -> Ability:
 	return Characters.get_ability(attacker.display_name, KIND_SLOTS.get(kind, Characters.BASIC))
@@ -78,13 +87,16 @@ static func ability_for(attacker: CombatUnit, kind: Kind) -> Ability:
 ## Resolves one attack. `bonus_multiplier` carries extra damage from outside the attack itself,
 ## such as the Union Assault's +10% per line cleared over the ten-line threshold. `ability` is for
 ## attacks that are not a clear's, i.e. Techniques; otherwise the kind picks the ability.
+## `perfect_strike` is [constant ROLL] to roll as usual, or a roll made earlier with
+## [method roll_perfect_strike] -- True Sight shows that roll before the player commits.
 static func resolve(
 	attacker: CombatUnit,
 	target: CombatUnit,
 	kind: Kind,
 	party_level: int = 1,
 	bonus_multiplier: float = 1.0,
-	ability: Ability = null
+	ability: Ability = null,
+	perfect_strike: int = ROLL
 ) -> AttackResult:
 	if ability == null:
 		ability = ability_for(attacker, kind)
@@ -108,7 +120,10 @@ static func resolve(
 		Kind.UNION_ASSAULT:
 			bonus_multiplier *= UNION_ASSAULT_BONUS
 
-	result.was_perfect_strike = randf() * 100.0 < attacker.get_perfect_strike_chance()
+	if perfect_strike == ROLL:
+		result.was_perfect_strike = roll_perfect_strike(attacker)
+	else:
+		result.was_perfect_strike = perfect_strike == 1
 	result.type_multiplier = TypeChart.multiplier(ability.type, target.stats.type)
 	result.damage = compute_damage(
 		attacker, target, ability, party_level,

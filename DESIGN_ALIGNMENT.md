@@ -239,6 +239,18 @@ Xenoshards, Psionic Powers, Field Actions, Campfires, Basecamp, Menus.
         shown, since that board is scripted.
       - Rapid Fire repeats once per 5 stacks of the Vicious Aim trait Olister
         already builds (one stack per line he clears).
+- [x] **Psionic Powers in combat**: HP Sight, Future Sight and Third Eye were
+      already gated; **True Sight** and **Peek** are now built. Readings the vault
+      leaves open:
+      - True Sight pre-rolls the Perfect Strike when a target is aimed at and keeps
+        it for the Round, so the icon can't be fished for. It predicts the Perfect
+        Strike only; Accuracy and Dodge still roll.
+      - Peek is the player's own Technique, listed as "You", costing 1 TP
+        (placeholder; the vault gives no cost). Its thoughts are placeholder lines;
+        its tips are derived from the type chart and the enemy's cast timer.
+      - **TP Sight** and **Mindread** are not built: enemies have no TP and there is
+        no loot. **Psychometry** waits on field interactions. Nothing grants any
+        power in play yet; that waits on Psionic Crystals.
 
 ---
 

@@ -24,6 +24,7 @@ func _ready() -> void:
 	var arena_path: = DEFAULT_ARENA
 	var effects: Array[String] = []
 	var techs: Array[String] = []
+	var perfect_chance: = -1.0
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--arena="):
 			arena_path = arg.trim_prefix("--arena=")
@@ -31,9 +32,18 @@ func _ready() -> void:
 			effects.append(arg.trim_prefix("--effect="))
 		elif arg.begins_with("--tech="):
 			techs.append(arg.trim_prefix("--tech="))
+		elif arg.begins_with("--psc="):
+			perfect_chance = float(arg.trim_prefix("--psc="))
+		elif arg.begins_with("--power="):
+			_unlock_power(arg.trim_prefix("--power="))
 
 	var battle: = TetrisBattle.new()
 	battle.config = TetrisBattleConfig.from_arena(load(arena_path) as PackedScene, Party.stats)
+
+	# Every ally's Perfect Strike Chance, as a percentage: --psc=100 makes True Sight's icon certain.
+	if perfect_chance >= 0.0:
+		for ally in battle.config.allies:
+			ally.stats.perfect_strike_chance = perfect_chance
 
 	# Before add_child: the battle reads board effects once when it enters the tree. Block effects
 	# need the board to exist, so they wait until after.
@@ -66,6 +76,12 @@ func _run_technique(battle: TetrisBattle, tech: String) -> void:
 	if tech == "open":
 		battle.open_techniques()
 		return
+	# "aim:Name" opens the menu and aims that Technique at the first enemy, without using it: how
+	# to see True Sight's icon.
+	if tech.begins_with("aim:"):
+		battle.open_techniques()
+		battle.aim_technique(tech.trim_prefix("aim:"))
+		return
 	for entry in battle.list_techniques():
 		if entry.ability.display_name != tech:
 			continue
@@ -76,10 +92,26 @@ func _run_technique(battle: TetrisBattle, tech: String) -> void:
 		var hp_before: = _enemy_hp(battle)
 		battle.use_technique(entry, 0)
 		print("combat_sandbox: %s by %s, TP %d -> %d, enemy HP %s -> %s" % [
-			tech, entry.ally.display_name, tp_before, battle.config.party.tech_points,
+			tech, entry.ally.display_name if entry.ally != null else "You", tp_before,
+			battle.config.party.tech_points,
 			hp_before, _enemy_hp(battle)])
 		return
 	push_error("combat_sandbox: no Technique named '%s'" % tech)
+
+
+# Unlocks a Psionic Power for this run, by name ("True Sight") or "all".
+func _unlock_power(power: String) -> void:
+	var known: = [
+		PartyStats.HP_SIGHT, PartyStats.TP_SIGHT, PartyStats.FUTURE_SIGHT, PartyStats.PEEK,
+		PartyStats.PSYCHOMETRY, PartyStats.MINDREAD, PartyStats.TRUE_SIGHT, PartyStats.THIRD_EYE,
+	]
+	if power == "all":
+		for each in known:
+			Party.stats.unlock_power(each)
+	elif power in known:
+		Party.stats.unlock_power(power)
+	else:
+		push_error("combat_sandbox: no Psionic Power named '%s'" % power)
 
 
 func _enemy_hp(battle: TetrisBattle) -> Array:

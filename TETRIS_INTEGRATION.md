@@ -327,6 +327,29 @@ Enemies have an 18% chance to inflict an effect when an attack lands, and Rally
 Strikes grant the team Shield. Both are placeholders: the design gives enemies
 attack tables and characters their own equipped Rally Strikes, neither modelled yet.
 
+## Psionic Powers in combat
+
+Each is an unlock in `PartyStats.psionic_powers`, off by default. Nothing in the
+world grants them yet (Psionic Crystals aren't built); the combat sandbox's
+`--power=Name` / `--power=all` turns them on for a run.
+
+| Power | In combat |
+|---|---|
+| HP Sight | enemy health reads in numbers instead of `???` |
+| Future Sight | enemy cast bars show |
+| Third Eye | the enemy board shows its next blocks |
+| True Sight | aiming a single-target Technique marks the target **✦ PERFECT** when the hit would be a Perfect Strike |
+| Peek | the player's own Technique (1 TP, placeholder): a thought bubble over the enemy board with the target's thought, who its type favours, and when it strikes |
+| TP Sight | **not built**: enemies have no Tech Points to show |
+| Mindread | **not built**: it adds loot to Peek, and there is no loot yet |
+
+True Sight's roll is made when a target is first aimed at and kept until the
+Technique is used or the Round ends (`AttackResolver.resolve`'s `perfect_strike`
+argument), so backing out and aiming again can't fish for a better roll. It
+covers the first hit only: Rapid Fire's repeats roll as usual, and Accuracy and
+Dodge still roll, so a marked hit can miss. Peek's thoughts are placeholders
+(`MindReading.THOUGHTS`); its tips come from the type chart and cast timer.
+
 ## Enemy health is hidden by default
 
 Enemy bars read `???` and stay full until the **HP Sight** Psionic Power is

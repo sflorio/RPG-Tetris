@@ -82,7 +82,7 @@ status effects, Xenoblocks, and the files to edit for each.
 | Town, House and Forest retiled on Oryx world tiles | done |
 | Two boards, 10×40, Rounds | done |
 | Character attacks, Rally Strikes, Union meter | done |
-| Unit and party stats, Psionic Power gating | done |
+| Unit and party stats, Psionic Power gating | done; combat powers live except TP Sight and Mindread, none findable in the world yet |
 | Scripted enemy team with cast timers | done |
 | Status effects | all 17 |
 | Xenoblocks and Infection | done |

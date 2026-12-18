@@ -29,6 +29,10 @@ const VICIOUS_AIM_PER_STACK: = 1.0
 const TECH_OPPORTUNITY: = "Opportunity"
 const TECH_EXPLOSIVE_ARROW: = "Explosive Arrow"
 const TECH_RAPID_FIRE: = "Rapid Fire"
+## The player's own Technique, from the Peek psionic power rather than from an ally.
+const TECH_PEEK: = "Peek"
+## Peek's Tech Point cost. The Psionic Powers note gives none. Placeholder.
+const PEEK_COST_PLACEHOLDER: = 1
 
 ## Rapid Fire repeats once for every this many stacks of Vicious Aim.
 const RAPID_FIRE_STACKS_PER_REPEAT: = 5
@@ -192,6 +196,14 @@ static func get_techniques(character_name: String) -> Array[Ability]:
 	var list: Array[Ability] = []
 	list.assign(_technique_cache.get(character_name, []))
 	return list
+
+
+## Peek: reads one enemy's mind. It deals nothing, so its type and class are never used.
+static func get_peek() -> Ability:
+	var peek: = Ability.make(TECH_PEEK, 0, Ability.Targets.ONE_ENEMY, UnitStats.Type.NONE)
+	peek.cost = PEEK_COST_PLACEHOLDER
+	peek.description = "Read an enemy's mind for battle tips."
+	return peek
 
 
 ## The generic Basic, Advanced and Rally used by enemies and by unwritten characters. Powers match
