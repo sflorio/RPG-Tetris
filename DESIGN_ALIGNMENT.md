@@ -553,10 +553,14 @@ neither can change what is walkable.
 
 ### What is still open
 
-**The overworld characters are still Kenney 16px art**, which now reads visibly
-small against 24px tiles. The pack has matching `classes_26x28` and
-`creatures_24x24` folders, so this is a straightforward follow-up, but it is a
-separate job from retiling.
+The overworld characters were Kenney 16px art and are now Oryx 24px creatures
+(`tools/make_field_sprites.py`). The pack draws each creature facing one way with two
+frames, so there is no back or front view: north and south show the west-facing art,
+east mirrors it. The inn's cast (Quinn, Captain, Warrior, Medic) and the player each
+have their own look instead of borrowing the town's demo characters; the roaming
+ghosts look like the Xeno Watcher they start a fight with. The party's combat sprites
+(soldier, archer, cleric) are kept off the field. Real four-way walk cycles would
+need new art.
 
 Re-theming the overworld as **occupied ruins rather than a village** would still
 suit the design's alien invasion better than a cosy demo town. That is designing

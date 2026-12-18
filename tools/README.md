@@ -41,6 +41,7 @@ python tools/render_map.py old     # the same maps before the retile, for compar
 | `render_oryx.py`, `render_map.py` | offline previews |
 | `tilemap_io.py`, `tileset_io.py` | read and write Godot's `tile_map_data` and `.tres` tile entries |
 | `make_cursor.py` | draws the 24px field cursor |
+| `make_field_sprites.py` | cuts the overworld characters from the Oryx creature sheet: textures, `*_gfx.tscn` scenes and their animations |
 | `build_inn.py` | lays out the Emberlight Inn's three rooms, where the Opening starts |
 | `apply_inn.py` | writes the inn's rooms, cast and doorways into `src/main.tscn` |
 | `fetch_design_vault.py` | snapshots the published design vault into `design/` |

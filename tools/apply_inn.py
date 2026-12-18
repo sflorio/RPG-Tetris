@@ -30,7 +30,10 @@ INTERACTION = "19_sa6jd"
 CONVERSATION = "14_b3y71"
 POPUP = "34_qs25x"
 AREA_TRANSITION = "37_6xxks"
-GFX = {"smith": "18_2msel", "knight": "14_av6f5", "monk": "17_qgtho", "generic": "12_n5rm1"}
+# Each of the inn's cast has a look of their own (tools/make_field_sprites.py), rather than borrowing
+# the town's demo characters.
+GFX = {"quinn": "inn_gfx_quinn", "captain": "inn_gfx_captain", "warrior": "inn_gfx_warrior",
+       "medic": "inn_gfx_medic"}
 
 INN_DIR = "res://overworld/maps/inn"
 HALL = "MainHall"
@@ -45,13 +48,17 @@ RESOURCES = {
     "inn_captain": ("Resource", INN_DIR + "/patron_captain.dtl"),
     "inn_warrior": ("Resource", INN_DIR + "/patron_warrior.dtl"),
     "inn_medic": ("Resource", INN_DIR + "/patron_medic.dtl"),
+    "inn_gfx_quinn": ("PackedScene", "res://overworld/characters/quinn_gfx.tscn"),
+    "inn_gfx_captain": ("PackedScene", "res://overworld/characters/captain_gfx.tscn"),
+    "inn_gfx_warrior": ("PackedScene", "res://overworld/characters/warrior_gfx.tscn"),
+    "inn_gfx_medic": ("PackedScene", "res://overworld/characters/medic_gfx.tscn"),
 }
 
 # The design's three patrons. Quinn is handled separately: he has three timelines, not one.
 PATRONS = [
-    ("Captain", "captain", "knight", "inn_captain"),
-    ("Warrior", "warrior", "generic", "inn_warrior"),
-    ("Medic", "medic", "monk", "inn_medic"),
+    ("Captain", "captain", "captain", "inn_captain"),
+    ("Warrior", "warrior", "warrior", "inn_warrior"),
+    ("Medic", "medic", "medic", "inn_medic"),
 ]
 
 # "Two examinable story objects in Storage Attic, one in Kitchen, four in Main Hall." The cells are
@@ -123,7 +130,7 @@ def block(resources):
                         node_type="Node2D"))
 
     out.append(npc(
-        HALL, "Quinn", "smith", px(bi.SPAWNS["quinn"]), "inn_quinn_script",
+        HALL, "Quinn", "quinn", px(bi.SPAWNS["quinn"]), "inn_quinn_script",
         [("intro_timeline", 'ExtResource("inn_quinn_intro")'),
          ("waiting_timeline", 'ExtResource("inn_quinn_waiting")'),
          ("end_timeline", 'ExtResource("inn_quinn_end")')]))

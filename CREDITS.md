@@ -59,8 +59,8 @@ Tiny Series (Tiny Town & Tiny Dungeon)
 Author: Kenney  
 URL: https://kenney.nl/assets/tiny-town & https://kenney.nl/assets/tiny-dungeon (accessed 2023-02-22)  
 License: [CC0](https://creativecommons.org/publicdomain/zero/1.0/)  
-Still used for the overworld characters. The two tileset sheets no longer draw any
-map — they stay in `overworld/maps/tilesets/` because `tools/check_maps.py` reads
+No longer drawn anywhere: the overworld characters are Oryx creatures now. The two
+tileset sheets stay in `overworld/maps/tilesets/` because `tools/check_maps.py` reads
 the old blocking flags out of them to verify the Oryx rebuild.  
   
 Tiny Town - Animated Characters

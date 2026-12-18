@@ -1,0 +1,18 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" uid="uid://caxhff6by5nqu" path="res://src/field/gamepieces/animation/gamepiece_animation.tscn" id="1_anim"]
+[ext_resource type="AnimationLibrary" path="res://overworld/characters/default_animations/oryx_animations.tres" id="2_lib"]
+[ext_resource type="Texture2D" path="res://assets/units/field/player.tres" id="3_tex"]
+
+[node name="PlayerGfx" instance=ExtResource("1_anim")]
+
+[node name="AnimationPlayer" parent="." index="0"]
+libraries = {
+&"": ExtResource("2_lib")
+}
+autoplay = "idle_s"
+
+[node name="Sprite" parent="Anchor" index="0"]
+texture = ExtResource("3_tex")
+region_enabled = true
+region_rect = Rect2(0, 0, 24, 24)

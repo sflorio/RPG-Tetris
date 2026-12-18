@@ -155,9 +155,9 @@ pack has none, so the roofs, walls, windows and doors are drawn by
 `tools/make_buildings.py` in the pack's own palette. Town, House and Forest were rebuilt on the
 pack's 24px world tiles, which moved the gameboard from 16px cells to 24px — the
 rebuild is scripted in `tools/` and described in
-[DESIGN_ALIGNMENT.md](DESIGN_ALIGNMENT.md) §7. The overworld *characters* are
-still GDQuest's Kenney 16px sprites and now read small against the tiles; that is
-the next art job.
+[DESIGN_ALIGNMENT.md](DESIGN_ALIGNMENT.md) §7. The overworld characters are Oryx
+24px creatures too, cut out by `tools/make_field_sprites.py`: each has two frames
+and faces one way, mirrored when walking east.
 
 Sprites are 16-bit Fantasy by **Oryx Design Lab**
 ([oryxdesignlab.com](https://www.oryxdesignlab.com)), used under their licence,
