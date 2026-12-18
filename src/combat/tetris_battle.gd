@@ -673,9 +673,22 @@ func _resolve_enemy_attacks(attackers: Array[CombatUnit]) -> void:
 
 # --- Block effects ------------------------------------------------------------------------------
 
-## Puts Burn, Freeze or Thorns on a random piece on the player's board and announces it. Returns
-## false when there was no piece to put it on.
+## Puts Burn, Freeze or Thorns on a random piece on the player's board, or drops Junkdrop's pieces
+## onto it, and announces it. Returns false when there was no piece to tag or nowhere to drop.
 func apply_block_effect(id: String, tier: int = StatusEffect.TIER_NORMAL) -> bool:
+	if id == StatusEffectDefs.JUNKDROP:
+		var landed: = _block_effects.drop_junk(tier)
+		if landed.is_empty():
+			return false
+		_grid.refresh()
+		for cell in landed:
+			CombatFX.spawn(
+				self, CombatFX.HIT_SMALL, _grid.to_global(_grid.cellToLocal(cell)), 36.0, 3)
+		var pieces: = StatusEffectDefs.get_amount(id, tier)
+		_show_board_notice(StatusEffectDefs.get_callout(id),
+			"a block fell in" if pieces == 1 else "%d blocks fell in" % pieces,
+			Color("c9a36b"))
+		return true
 	if not _block_effects.apply(id, tier):
 		return false
 	_grid.refresh()

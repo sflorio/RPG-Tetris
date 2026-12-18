@@ -222,7 +222,7 @@ so it is the single record of what the game is meant to have.
 | Confusion | Hides the block preview | yes |
 | Pressure | Blocks fall faster, one level per afflicted ally | yes |
 | Infection | 30% per infected ally per Round to push a Xenoblock into the queue | yes |
-| Junkdrop | Drops extra blocks onto the board | needs a forced drop |
+| Junkdrop | Drops 1/1/2 random blocks onto the board as if played, never topping it out | yes |
 | Burn | A piece on the board burns away after 7/5/3 Rounds, leaving holes | yes |
 | Freeze | A piece must be cleared twice; the first clear cracks it, and that line does not attack | yes |
 | Thorns | Clearing a thorned piece costs the clearer 5/7/10% max HP; wears off after 3/5/7 Rounds | yes |
@@ -230,7 +230,7 @@ so it is the single record of what the game is meant to have.
 **Compound effects**: applying Renew while Poisoned or Bleeding clears both, per
 the design's Compound Effects table.
 
-### Block effects: Burn, Freeze, Thorns
+### Block effects: Burn, Freeze, Thorns, Junkdrop
 
 These sit on pieces already on the board, not on units. The design applies them
 to "a random block", and a Block in the design is one Tetris piece, so the board
@@ -246,6 +246,11 @@ do. Junk rows count as pieces in runs of four, so a fresh board can take one too
   piece in it. A block nobody holds still hurts the team: the front ally takes it.
 - Enemies can inflict all three through the same placeholder 18% roll as the
   other effects; they land on an untagged piece when there is one.
+- **Junkdrop** leaves no tag. `Grid.dropJunk` drops a random block in a random
+  rotation and column, chosen among the landings that stay inside the visible
+  playfield, so junk alone can never top the board out, as the design requires.
+  It falls through the piece still in play rather than resting on it. A line it
+  completes clears, but makes no attack and adds nothing to lines, score or level.
 
 `tools/test_block_effects.gd` plays each one through on a real board and is part
 of `godot.py check`.
@@ -268,6 +273,7 @@ notices it:
 | Burn | The piece glows orange with the Rounds left on each cell; `BURNED AWAY!` when it goes |
 | Freeze | The piece is iced over, then shows a crack; `CRACKED!` when a line keeps it |
 | Thorns | Green spikes in each cell's corners; `THORNS!` with the damage taken |
+| Junkdrop | A burst where each block lands and a `JUNKDROP!` notice |
 
 On top of that, a strip above the board lists every effect currently changing how
 it plays, with rounds remaining and what it does — `BLIND+ 3 / board hidden`,
@@ -359,8 +365,6 @@ Select the `Combat` node in `src/main.tscn` and untick **Use Tetris Combat**.
   `combat_finished(won)`.
 
 ## Not done yet
-
-**Junkdrop**, the last status effect: it needs the board to accept a forced drop.
 
 **Enemy variety.** Every enemy uses a Basic Attack on a speed-derived timer. The
 design gives them attack tables, so specific enemies should inflict specific

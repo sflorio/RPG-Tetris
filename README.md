@@ -81,7 +81,7 @@ status effects, Xenoblocks, and the files to edit for each.
 | Character attacks, Rally Strikes, Union meter | done |
 | Unit and party stats, Psionic Power gating | done |
 | Scripted enemy team with cast timers | done |
-| Status effects | 16 of 17 (Junkdrop left) |
+| Status effects | all 17 |
 | Xenoblocks and Infection | done |
 | Techniques, Soul Gems, Trinkets, Constellations, Field Actions | **not started** |
 | Audio | **none** |

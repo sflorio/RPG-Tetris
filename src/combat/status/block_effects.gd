@@ -11,6 +11,9 @@
 ##   lasts until cleared.
 ## - [b]Thorns[/b] counts down once per Round and then wears off. Clearing a thorned piece hurts the
 ##   character whose block made the clear, by a percentage of their max HP per thorned piece.
+##
+## [b]Junkdrop[/b] is here too, though it leaves no tag: it drops random pieces onto the board, as
+## though played, wherever they can land without topping the board out.
 class_name BlockEffects extends RefCounted
 
 const EFFECTS: Array[String] = [
@@ -31,8 +34,18 @@ func _init(grid: Node2D) -> void:
 	_grid = grid
 
 
+## True for every effect that acts on the board's blocks rather than on a unit, Junkdrop included.
 static func is_block_effect(id: String) -> bool:
-	return id in EFFECTS
+	return id in EFFECTS or id == StatusEffectDefs.JUNKDROP
+
+
+## Drops Junkdrop's pieces: one at `-` and normal, two at `+`, each a random standard block. Returns
+## every cell they landed on; empty when the board had nowhere safe for any of them.
+func drop_junk(tier: int = StatusEffect.TIER_NORMAL) -> Array[Vector2i]:
+	var landed: Array[Vector2i] = []
+	for i in StatusEffectDefs.get_amount(StatusEffectDefs.JUNKDROP, tier):
+		landed.append_array(_grid.dropJunk(Constants.SHAPES.pick_random()))
+	return landed
 
 
 ## Puts a block effect on one random piece on the board, preferring pieces that carry nothing yet.

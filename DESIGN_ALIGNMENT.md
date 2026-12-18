@@ -8,9 +8,9 @@ changes to it can be diffed; `tools/fetch_design_vault.py` refreshes it.
 **Status:** the twelve conflicts recorded below are all resolved. Combat runs on
 two boards with named characters, their own abilities, the design's damage
 equation and type chart, Rounds, the Union meter, unit and party stats, a
-scripted enemy team, Xenoblocks, and sixteen of the seventeen status effects.
+scripted enemy team, Xenoblocks, and all seventeen status effects.
 
-What remains is listed in §4 and §5: Junkdrop, the progression
+What remains is listed in §4 and §5: the progression
 systems, and the unit stat values the vault has not written yet.
 
 ---
@@ -174,7 +174,7 @@ The parts that turned out to be right, and were kept rather than rebuilt:
 - [ ] Enemy variety: every enemy currently uses a Basic Attack on a speed-derived
       timer. Real attack tables, Techniques and status application come with Phase 4.
 
-### Phase 4 — status effects and Xenoblocks — **framework done, 16 of 17 effects live**
+### Phase 4 — status effects and Xenoblocks — **all 17 effects live**
 - [x] Effect framework with `-` / normal / `+` tiers, ticking once per Round.
 - [x] Compound effects: Renew cancels with Bleed and with Poison, clearing both.
 - [x] Shield (halves damage, consumed by stack), Renew, Poison, Bleed (on every
@@ -201,7 +201,10 @@ The parts that turned out to be right, and were kept rather than rebuilt:
       - **Thorns** costs its percentage once per thorned *piece* in a clear, from
         the character whose block made it; an unowned block hurts the front ally.
       - Enemies inflict all three through the shared 18% placeholder roll.
-- [ ] **Junkdrop**, which needs the board to accept a forced drop.
+- [x] **Junkdrop**: `Grid.dropJunk` lands a random block where it cannot top the
+      board out. The design gives no `-` tier, so `Junkdrop-` drops one, like the
+      normal tier; and a line junk completes clears without attacking or counting
+      toward the board's lines. Enemies inflict it through the 18% placeholder roll.
 - [x] **Xenoblock space and rotation.** Settled against SRS: wall kicks are a
       property of the bounding box and rotation centre, never of which cells are
       filled, so a Xenoblock needs no rotation code of its own. `scr/XenoBlocks.gd`

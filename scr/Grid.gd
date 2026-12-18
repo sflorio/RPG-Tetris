@@ -464,7 +464,9 @@ func checkGameOver():
 			return true
 	return false
 
-func checkAndClearFullLines() -> int:
+# `scoring` false clears without touching score, lines or level: Junkdrop's lines are not the
+# player's.
+func checkAndClearFullLines(scoring: bool = true) -> int:
 	var cleared = 0
 	var cleared_rows: Array[int] = []
 	var removed_tags: Array = []
@@ -524,7 +526,7 @@ func checkAndClearFullLines() -> int:
 		_spawn_line_flash(row, float(cleared) / 4.0)
 
 	#Scoring
-	if cleared != 0:
+	if cleared != 0 and scoring:
 		var newScore
 		match (cleared):
 			1: newScore=100*level
@@ -773,6 +775,97 @@ func removeTaggedCells(tagId: int) -> Array[Vector2i]:
 ## Position of a cell's centre in this node's space.
 func cellToLocal(cell: Vector2i) -> Vector2:
 	return Vector2(gridOffsetX + (cell.x + 0.5)*spriteSize, gridOffsetY + (cell.y + 0.5)*spriteSize)
+
+
+## Drops `shape` onto the board as though it had been played, for the Junkdrop effect: a random
+## rotation and column among those where it lands fully inside the visible playfield, so junk can
+## never top the board out by itself. The piece still falling is never landed on or overlapped.
+## Lines it completes clear, but report nothing: junk makes no attack and is not a Round. Returns
+## the cells it landed on, or an empty array when there was nowhere safe to put it.
+func dropJunk(shape: Array) -> Array[Vector2i]:
+	var active: Array[Vector2i] = []
+	var pieceInGrid: bool = currentPiece != null and currentPiece.shape != null
+	if pieceInGrid:
+		for x in currentPiece.shape.size():
+			for y in currentPiece.shape[0].size():
+				if currentPiece.shape[x][y] != 0:
+					active.append(Vector2i(currentPiece.positionInGrid.x + x, currentPiece.positionInGrid.y + y))
+		deletePieceFromGrid()
+
+	var landings: Array = []
+	var rotated := shape
+	for turn in 4:
+		for left in range(-rotated.size(), gridWidth):
+			var cells := _landJunk(rotated, left, active)
+			if not cells.is_empty():
+				landings.append([rotated, cells])
+		rotated = _rotateShape(rotated)
+
+	var placed: Array[Vector2i] = []
+	if not landings.is_empty():
+		var pick: Array = landings.pick_random()
+		_lastPieceId += 1
+		for cell: Vector2i in pick[1]:
+			grid[cell.x][cell.y] = _colorOf(pick[0])
+			cellPiece[cell.x][cell.y] = _lastPieceId
+			placed.append(cell)
+		checkAndClearFullLines(false)
+
+	if pieceInGrid:
+		addPiece()
+	return placed
+
+
+# Where `shape` comes to rest dropped straight down with its box's left edge at column `left`, or
+# nothing if it would not fit, would rest above the visible playfield, or would end up inside
+# `avoid`. It falls through `avoid` (the falling piece) rather than landing on it, so it can never be
+# left floating once that piece moves away.
+func _landJunk(shape: Array, left: int, avoid: Array[Vector2i]) -> Array[Vector2i]:
+	var offsets: Array[Vector2i] = []
+	for x in shape.size():
+		for y in shape[0].size():
+			if shape[x][y] != 0:
+				offsets.append(Vector2i(x, y))
+	var top := 0
+	if not _junkFits(offsets, left, top):
+		return []
+	while _junkFits(offsets, left, top + 1):
+		top += 1
+	var cells: Array[Vector2i] = []
+	for offset in offsets:
+		var cell := Vector2i(left + offset.x, top + offset.y)
+		if cell.y < vanishZone or cell in avoid:
+			return []
+		cells.append(cell)
+	return cells
+
+
+func _junkFits(offsets: Array[Vector2i], left: int, top: int) -> bool:
+	for offset in offsets:
+		var cell := Vector2i(left + offset.x, top + offset.y)
+		if cell.x < 0 or cell.x >= gridWidth or cell.y < 0 or cell.y >= gridHeight:
+			return false
+		if grid[cell.x][cell.y] != 0:
+			return false
+	return true
+
+
+func _rotateShape(shape: Array) -> Array:
+	var n := shape.size()
+	var out := []
+	for x in n:
+		out.append([])
+		for y in n:
+			out[x].append(shape[y][n - 1 - x])
+	return out
+
+
+func _colorOf(shape: Array) -> int:
+	for column in shape:
+		for value in column:
+			if value != 0:
+				return value
+	return 1
 
 
 ## Redraws the board after something outside it changed cells.

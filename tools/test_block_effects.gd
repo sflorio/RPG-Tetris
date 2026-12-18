@@ -1,4 +1,4 @@
-## Plays Burn, Freeze and Thorns through on a real board, headless, and checks what is left.
+## Plays Burn, Freeze, Thorns and Junkdrop through on a real board, headless, and checks what is left.
 ## Run: godot --headless --path . --script res://tools/test_block_effects.gd
 ## Prints one line per check and exits 1 if any failed.
 ##
@@ -31,6 +31,7 @@ func _run() -> void:
 	_test_freeze()
 	_test_burn()
 	_test_thorns()
+	_test_junkdrop()
 
 	print("test_block_effects: %s" % ("FAILED %d" % _failed if _failed else "all passed"))
 	# Freed before quitting, or the engine reports the board's resources as leaked.
@@ -94,6 +95,54 @@ func _test_thorns() -> void:
 	_check("thorns: wears off after 5 rounds", _grid.cellTag[0][BOTTOM] == null)
 
 
+func _test_junkdrop() -> void:
+	_empty_board()
+	var effects: = BlockEffects.new(_grid)
+	# The piece still falling is in the grid; junk must not land on or inside it.
+	var active: = _active_cells()
+	var landed: = effects.drop_junk(0)
+	_check("junkdrop: one block of four cells", landed.size() == 4)
+	_check("junkdrop: lands on the floor", landed.any(func(c: Vector2i) -> bool: return c.y == BOTTOM))
+	_check("junkdrop: never inside the falling piece",
+		landed.all(func(c: Vector2i) -> bool: return c not in active))
+	_check("junkdrop: falling piece still drawn in the grid",
+		active.all(func(c: Vector2i) -> bool: return _grid.grid[c.x][c.y] != 0))
+	_check("junkdrop: lands as a piece effects can target", _grid.getLockedPieces().size() == 1)
+
+	_empty_board()
+	_check("junkdrop+: two blocks", effects.drop_junk(1).size() == 8)
+
+	# The visible playfield full but for one cell: nothing fits without poking above it, which
+	# would top the board out.
+	# Without a falling piece here: the fill below would overwrite its cells, and lifting it out of
+	# the grid would then open a hole the real game never has.
+	var falling: Array = _grid.currentPiece.shape
+	_grid.currentPiece.shape = null
+	_empty_board()
+	for y in range(_grid.vanishZone, _grid.gridHeight):
+		_fill_row(y, [0, 1, 2, 3, 4, 5, 6, 7, 8], 400 + y)
+		if y > _grid.vanishZone:
+			_fill_row(y, [9], 400 + y)
+	var before: = _count_filled()
+	_check("junkdrop: never tops out the board", effects.drop_junk(0).is_empty()
+		and _count_filled() == before)
+	_grid.currentPiece.shape = falling
+
+	# Nine columns of the bottom row full: an I block standing in the gap completes it. That line
+	# clears quietly, adding nothing to the lines count, and the rest of the I drops into place.
+	var lines_before: int = _grid.lines
+	var completed: = false
+	for i in 200:
+		_empty_board()
+		_fill_row(BOTTOM, [0, 1, 2, 3, 4, 5, 6, 7, 8], 500)
+		_grid.dropJunk(Constants.SHAPES[0])
+		if _row_filled(BOTTOM) == [9]:
+			completed = true
+			break
+	_check("junkdrop: a line it completes clears", completed)
+	_check("junkdrop: and scores no lines", _grid.lines == lines_before)
+
+
 # --- Helpers ---
 
 func _empty_board() -> void:
@@ -108,6 +157,25 @@ func _fill_row(y: int, xs: Array, piece_id: int) -> void:
 	for x: int in xs:
 		_grid.grid[x][y] = 1
 		_grid.cellPiece[x][y] = piece_id
+
+
+func _active_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	var piece = _grid.currentPiece
+	for x in piece.shape.size():
+		for y in piece.shape[0].size():
+			if piece.shape[x][y] != 0:
+				cells.append(Vector2i(piece.positionInGrid.x + x, piece.positionInGrid.y + y))
+	return cells
+
+
+func _count_filled() -> int:
+	var n: = 0
+	for x in _grid.gridWidth:
+		for y in _grid.gridHeight:
+			if _grid.grid[x][y] != 0:
+				n += 1
+	return n
 
 
 func _row_filled(y: int) -> Array:

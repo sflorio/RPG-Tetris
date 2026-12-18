@@ -83,8 +83,9 @@ const DEFS: = {
 		"note": "The team cannot rotate their active block.",
 	},
 	JUNKDROP: {
-		"positive": false, "implemented": false, "stacks": {-1: 1, 0: 1, 1: 2},
-		"note": "Drops extra blocks onto the board. Needs the board to accept a forced drop.",
+		"positive": false, "implemented": true, "amount": {-1: 1, 0: 1, 1: 2},
+		"note": "Drops this many random blocks onto the board at once. Cannot top it out. The "
+			+ "design gives no `-` tier; it drops one, like the normal tier.",
 	},
 	CONFUSION: {
 		"positive": false, "implemented": true, "rounds": {-1: 3, 0: 5, 1: 7},
@@ -150,6 +151,7 @@ const PRESSURE_LEVELS_PER_UNIT: = 1
 ## Negative effects an enemy can inflict today. Used to pick one at random when an attack lands.
 const ENEMY_INFLICTABLE: Array[String] = [
 	POISON, BLEED, BLIND, STUN, SHOCK, CONFUSION, INFECTION, PRESSURE, BURN, FREEZE, THORNS,
+	JUNKDROP,
 ]
 
 ## Effects that act on the whole board rather than on one unit's body.
